@@ -1,0 +1,26 @@
+{
+  "full": {
+    "orders": 30003,
+    "commands": 10001,
+    "batches": 10001,
+    "sessions": 1001,
+    "bytes": 7671268,
+    "median_ms": 198.856,
+    "max_ms": 202.068
+  },
+  "active": {
+    "orders": 3,
+    "commands": 1,
+    "batches": 1,
+    "sessions": 1,
+    "bytes": 2097,
+    "median_ms": 0.674,
+    "max_ms": 7.848
+  },
+  "query_plan": [
+    "SCAN o USING INDEX idx_orders_live_id",
+    "SEARCH h USING INTEGER PRIMARY KEY (rowid=?)",
+    "SEARCH s USING INDEX idx_sessions_open_id (id=? AND rowid=?)"
+  ],
+  "samples": 7
+}

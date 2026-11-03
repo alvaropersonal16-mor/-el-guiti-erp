@@ -1,0 +1,56 @@
+async (page) => {
+  const base = new URL(page.url()).origin;
+  const context = await page.context().browser().newContext({hasTouch:true,viewport:{width:1280,height:800}});
+  const pda = await context.newPage(), kitchen = await context.newPage(), mont = await context.newPage();
+  try {
+    await pda.goto(base + '/?view=pda');
+    await kitchen.goto(base + '/?view=cocina');
+    await mont.goto(base + '/?view=montaditos');
+    await pda.bringToFront();
+    await pda.waitForSelector('#cats [data-cat]');
+    await pda.selectOption('#table', '10');
+    await PDA.tap(pda, 'Croquetas');
+    await PDA.tap(pda, 'Montadito de lomo (Solo)', 2);
+    await PDA.tap(pda, 'Montadito de salchicha (Solo)', 3);
+    await PDA.send(pda);
+    await PDA.sent(pda);
+    const state = await (await pda.request.get(base + '/api/state')).json();
+    const lines = state.orders.filter(o => o.table_no === 10);
+    const lomo = lines.find(o => o.product === 'Montadito de lomo (Solo)');
+    const bacon = lines.find(o => o.product === 'Montadito de salchicha (Solo)');
+    const batch = lomo.batch;
+    const card = mont.locator(`[data-batch="${batch}"]`);
+    await mont.bringToFront();
+    await card.waitFor();
+    if(await card.locator('button:disabled').count() !== 2) throw Error('Espera permite recoger');
+    if((await card.locator('button b').allTextContents()).join(',') !== '2,3') throw Error('Cantidades incorrectas');
+    if(!await card.locator('h3').textContent().then(t=>t.includes('10'))) throw Error('Mesa no visible');
+    await pda.bringToFront();
+    await PDA.tab(pda, 'mesa');
+    await pda.locator(`[data-pause="${batch}"]`).click();
+    await kitchen.bringToFront();
+    await kitchen.locator('.cell').filter({hasText:'MESA 10'}).click();
+    await mont.bringToFront();
+    await mont.waitForSelector(`[data-batch="${batch}"].paused`);
+    if(await card.locator('button:disabled').count() !== 2) throw Error('Pausa permite recoger');
+    await pda.bringToFront();
+    await PDA.tab(pda, 'mesa');
+    await pda.locator(`[data-pause="${batch}"]`).click();
+    await mont.bringToFront();
+    await mont.waitForSelector(`[data-pick-mont="${lomo.id}"]:enabled`);
+    const bounds = await mont.locator(`[data-pick-mont="${lomo.id}"]`).boundingBox();
+    if(bounds.height < 44) throw Error('Objetivo tactil demasiado pequeno');
+    await mont.locator(`[data-pick-mont="${lomo.id}"]`).tap();
+    await mont.waitForFunction(id => !document.querySelector(`[data-pick-mont="${id}"]`), lomo.id);
+    if(await card.count() !== 1 || await card.locator('button').count() !== 1) throw Error('Se retiro el lote entero');
+    if(await card.locator('button b').textContent() !== '3') throw Error('Se cambio cantidad restante');
+    const duplicate = await PDA.post(pda, 'pick', {id:lomo.id});
+    if(duplicate.status !== 409 && duplicate.status !== 400) throw Error('Recogida repetida aceptada');
+    await mont.locator(`[data-pick-mont="${bacon.id}"]`).tap();
+    await mont.waitForFunction(id => !document.querySelector(`[data-batch="${id}"]`), batch);
+    await mont.locator('#undo').click();
+    await mont.waitForSelector(`[data-pick-mont="${bacon.id}"]`);
+    if(await mont.locator(`[data-pick-mont="${lomo.id}"]`).count()) throw Error('Deshacer restauro otra linea');
+    return {result:'PASS', touch:true, table:10, quantities:[2,3], waitBlocked:true, pauseBlocked:true, independentPickup:true, undoOneLine:true};
+  } finally { await context.close(); }
+}

@@ -1,0 +1,39 @@
+EL GUITI - DESARROLLO LOCAL T00-T20
+
+Guia actual: INSTALACION.md
+Reglas: REGLAS.md
+Plan y siguientes tickets: PLAN.md
+Evidencia de esta entrega: PRUEBAS_T16_T20.md e INFORME_T16_T20.md
+
+Requiere Python >= 3.10 (probado 3.13.0), Flask/Waitress y dependencias
+fijadas en requirements.txt. Licencias conservadas en LICENSES/.
+
+Comprobacion offline, sin descargas:
+  powershell -NoProfile -ExecutionPolicy Bypass -File .\instalar.ps1
+
+Demo aislada, accesos aleatorios en el archivo temporal que imprime:
+  .\.venv\Scripts\python.exe .\run_demo.py
+
+DEMO visual SIN LOGIN, solo localhost, activacion explicita:
+  .\.venv\Scripts\python.exe .\run_demo.py --demo-local --port 8876
+  http://127.0.0.1:8876/?view=pda
+  http://127.0.0.1:8876/?view=cocina
+  http://127.0.0.1:8876/?view=montaditos
+Auditoria con usuario ficticio DEMO; base nueva temporal. No admite LAN.
+Para recuperar login: detener con Ctrl+C y arrancar sin --demo-local.
+No arrancar otra instancia si ese puerto ya esta ocupado.
+
+Pruebas con bases temporales:
+  .\.venv\Scripts\python.exe -W error::ResourceWarning -m unittest discover -s tests -v
+  .\.venv\Scripts\python.exe -O -W error::ResourceWarning -m unittest discover -s tests -p test_validation.py -v
+  node tests/client_t16_t20.js
+
+Servidor Flask/Waitress. Login obligatorio por defecto y permisos en servidor.
+Solo --demo-local en el lanzador temporal permite acceso visual directo local.
+Anulaciones con permiso/motivo e historial; anular ultima cocina NO activa
+montaditos en espera. Marchar ahora los activa; recoger realmente la ultima
+cocina mantiene activacion automatica. Reset HTTP retirado.
+
+La demo usa solo SQLite temporal, nunca guiti.db. No ejecutar server.py
+para pruebas: su base por defecto es guiti.db. No conectar con Agora.
+No es una instalacion aprobada para servicio real: T21-T26 pendientes.
