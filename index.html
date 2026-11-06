@@ -11,6 +11,9 @@
 </style></head><body><header><h1>🍽️<span class="lbl"> EL GUITI</span></h1><button data-view="pda" aria-label="PDA">📱<span class="lbl"> PDA</span></button><button data-view="montaditos" aria-label="Montaditos">🥪<span class="lbl"> Montaditos</span></button><button data-view="cocina" aria-label="Cocina">🍤<span class="lbl"> Cocina</span></button><button data-view="barra" aria-label="Barra">🍺<span class="lbl"> Barra</span></button><span class="right muted" id="connection">Conectando…</span></header><main id="view"></main><div id="toast"></div><script>
 let identity=null;
 let barHistoryOpen=false,barHistory=null,barHistoryCursor=0,barHistoryFlight=0;
+// Mesas dinámicas (ERP): etiqueta visible y lista de mesas activas. Sin ERP: número y 1..35.
+function tl(n){return (S.table_labels&&S.table_labels[n])||n}
+function tableNumbers(){return S.table_labels?Object.keys(S.table_labels).map(Number):Array.from({length:35},(_,i)=>i+1)}
 let S={orders:[],batches:[],menu:[],sessions:[]},view=new URLSearchParams(location.search).get('view')||'pda',table=1,cart=[],pdaTab='menu',pdaCat=null,pause=false,lastPicked=null,lastTicket=null,lastPickedVersion=null,lastPickedSession=null,dirty=false,pending=null,sending=false,draftSession=undefined,draftVersion=undefined;const el=document.getElementById('view');const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(t){const e=document.getElementById('toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',3300)}
 const DRAFT_KEY='elguiti.draft.v1';let drafts={};
@@ -165,9 +168,6 @@ async function pick(id){const line=S.orders.find(o=>o.id===id);const result=awai
 function bindUndo(){document.getElementById('undo').onclick=async()=>{if(lastTicket){if(await api('undo-ticket',lastTicket)){lastPicked=null;lastTicket=null;render()}}else if(lastPicked&&await api('undo',{id:lastPicked,version:lastPickedVersion})){lastPicked=null;render()}}}
 window.addEventListener('offline',loseConnection);window.addEventListener('online',()=>refresh(true));
 loadDraft();el.textContent='Conectando…';fetchJSON('/api/me').then(({response,result})=>{if(response.ok){identity=result;render();refresh(true);if(['admin','cocina','montaditos','barra'].includes(identity.role))fetchJSON('/api/undo-candidate').then(({response,result})=>{if(response.ok&&result.candidate){lastTicket=result.candidate.lines?{command_id:result.candidate.command_id,lines:result.candidate.lines}:null;lastPicked=result.candidate.id;lastPickedVersion=result.candidate.version;lastPickedSession=result.candidate.session_id;syncControls()}})}else render()}).catch(()=>{loseConnection();render()});setInterval(()=>{updateConnection();refresh(false)},1000);
-// Mesas dinámicas (ERP): etiqueta visible y lista de mesas activas. Sin ERP: número y 1..35.
-function tl(n){return (S.table_labels&&S.table_labels[n])||n}
-function tableNumbers(){return S.table_labels?Object.keys(S.table_labels).map(Number):Array.from({length:35},(_,i)=>i+1)}
 // Impresión de pre-cuenta (solo con ERP): la PDA pide el ticket y el servidor lo envía a la impresora.
 var erpPrint=false;fetch('/api/erp/status',{cache:'no-store'}).then(r=>{if(r.ok){erpPrint=true;if(view==='pda'&&identity)render()}}).catch(()=>{});
 document.addEventListener('click',async e=>{if(!e.target.closest||!e.target.closest('#print-bill'))return;const button=e.target.closest('#print-bill');button.disabled=true;try{const r=await authFetch('/api/erp/print/bill',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({table})});const result=await r.json();toast(!r.ok?result.error:result.status==='printed'?'🖨 Ticket impreso en '+result.printer:'No se pudo imprimir: '+(result.error||result.status))}catch(_){toast('Sin conexión: no se ha impreso')}finally{button.disabled=false}});
