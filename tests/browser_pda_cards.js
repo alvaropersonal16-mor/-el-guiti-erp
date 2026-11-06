@@ -129,7 +129,7 @@ async (page) => {
     // 8. Recogidas: cocina quita solo su casilla; barra recoge el ticket entero; el montadito se activa
     await kitchen.bringToFront(); await cell.tap();
     await kitchen.waitForFunction(() => !document.querySelector('.cell'));
-    await bar.bringToFront(); await ticket.tap();
+    await bar.bringToFront(); await ticket.locator('[data-pick-ticket]').tap();
     await bar.waitForFunction(() => !document.querySelector('.ticket'));
     await mont.bringToFront();
     await mont.waitForSelector('.ordercard:not(.wait):not(.paused)');

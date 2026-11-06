@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>El Guiti · TPV de barra</title>
+  <link rel="stylesheet" href="/tpv/tpv.css">
+  <script src="/pos/core.js" defer></script>
+  <script src="/tpv/tpv.js" defer></script>
+</head>
+<body>
+<div class="app">
+  <section class="left">
+    <header class="info"><div><small id="date">—</small><b id="who">—</b></div><div class="r"><small id="tstate">Sin mesa</small><b id="tlabel">Elige mesa</b></div></header>
+    <div class="ticket">
+      <div class="thead"><span>Ud</span><span>Producto</span><span>Precio</span><span>Total</span></div>
+      <div class="tbody" id="lines"></div>
+    </div>
+    <div class="total"><span id="paid-info"></span><b id="total">Total 0,00 €</b></div>
+    <div class="tbtns">
+      <button id="print">🖨<span>Imprimir ticket</span></button>
+      <button id="cashall">💶<span>Cobrar en efectivo</span></button>
+      <button id="delline">✖<span>Borrar línea</span></button>
+      <button id="addnote">📝<span>Añadir nota</span></button>
+    </div>
+    <div class="pad">
+      <div class="display"><small id="hint">Cantidad o importe</small><b id="buffer"></b></div>
+      <div class="keys">
+        <button data-k="7">7</button><button data-k="8">8</button><button data-k="9">9</button><button class="o" id="qtykey">Can</button>
+        <button data-k="4">4</button><button data-k="5">5</button><button data-k="6">6</button><button class="o" data-k="C">CLR</button>
+        <button data-k="1">1</button><button data-k="2">2</button><button data-k="3">3</button><button class="o" data-k="B">⌫</button>
+        <button data-k=",">,</button><button data-k="0">0</button><button class="cash" id="paycash">Efectivo</button><button class="card" id="paycard">Tarjeta</button>
+      </div>
+    </div>
+  </section>
+  <section class="center">
+    <div class="pane"><div class="grid cats" id="cats"></div><div class="pager"><button data-scroll="cats" data-dir="-1" aria-label="Página anterior">▲</button><button data-scroll="cats" data-dir="1" aria-label="Página siguiente">▼</button></div></div>
+    <div class="pane"><div class="grid prods" id="prods"></div><div class="pager"><button data-scroll="prods" data-dir="-1" aria-label="Página anterior">▲</button><button data-scroll="prods" data-dir="1" aria-label="Página siguiente">▼</button></div></div>
+  </section>
+  <aside class="right">
+    <div class="brand"><span>G</span>el guiti<small id="net">● en línea</small></div>
+    <button id="a-tables">▦<span>Cambiar mesa</span></button>
+    <button id="a-open">🧾<span>Tickets abiertos</span></button>
+    <button id="a-send" class="send">➤<span>Enviar comanda</span></button>
+    <button id="a-split">➗<span>Dividir ticket</span></button>
+    <button id="a-pay">💳<span>Pagos</span></button>
+    <button id="a-close">🔒<span>Cerrar mesa</span></button>
+    <a href="/erp" target="_blank" rel="noopener">⚙<span>ERP</span></a>
+    <button id="a-logout">⎋<span>Cerrar sesión</span></button>
+  </aside>
+</div>
+<div class="overlay" id="overlay" hidden><section class="dialog" id="dialog" role="dialog" aria-modal="true"></section></div>
+<div class="notice" id="notice" role="status" hidden></div>
+</body>
+</html>

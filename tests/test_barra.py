@@ -32,6 +32,31 @@ class Barra(IsolatedHTTPCase):
     def ticket(self, lines):
         return [{'id': o['id'], 'version': o['version']} for o in lines]
 
+    def test_history_station_permissions_partial_pick_and_pagination(self):
+        cold, drink, kitchen = self.order(7, (COLD, 2), (DRINK, 3), (KITCHEN, 1))
+        bar = identity(self.base, 'bar_history', 'barra')
+        self.as_user(bar, '/api/pick', {'id': cold['id'], 'version': cold['version']})
+        history = self.as_user(bar, '/api/bar-history')
+        self.assertEqual([o['id'] for o in history['orders']], [cold['id'], drink['id']])
+        self.assertIsNotNone(history['orders'][0]['picked'])
+        self.assertIsNone(history['orders'][1]['picked'])
+        for role in ('waiter', 'cocina', 'montaditos'):
+            self.as_user(identity(self.base, 'history_' + role, role), '/api/bar-history', expected=403)
+        self.as_user(bar, '/api/bar-history?before=-1', expected=400)
+        self.as_user(bar, '/api/bar-history?before=bad', expected=400)
+        # Complete and cancelled tickets remain available; pagination is by command,
+        # so lines of the same ticket never split across pages.
+        self.action('cancel', {'id': drink['id'], 'version': drink['version'], 'reason': 'sold_out'})
+        for _ in range(40):
+            line, = self.order(8, (DRINK, 1))
+            self.as_user(bar, '/api/pick', {'id': line['id'], 'version': line['version']})
+        latest = self.as_user(bar, '/api/bar-history')
+        self.assertEqual(len(latest['orders']), 40)
+        older = self.as_user(bar, '/api/bar-history?before=' + str(latest['next_before']))
+        self.assertEqual([o['id'] for o in older['orders']], [cold['id'], drink['id']])
+        self.assertIsNotNone(older['orders'][1]['cancelled'])
+        self.assertIsNone(older['next_before'])
+
     def test_ticket_is_atomic_and_does_not_touch_other_stations(self):
         kitchen, cold, drink = self.order(7, (KITCHEN, 1), (COLD, 2), (DRINK, 3))
         bar = identity(self.base, 'barra1', 'barra')

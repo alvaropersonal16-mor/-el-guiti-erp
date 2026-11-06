@@ -10,17 +10,25 @@ from pathlib import Path
 import server
 
 
-def create_server(db_path, host="127.0.0.1", port=8765, *, local_demo=False):
+def create_server(db_path, host="127.0.0.1", port=8765, *, local_demo=False, erp_workspace=None):
     """Un ?nico proceso/base; reservar el puerto antes de crear SQLite."""
     from transport import HTTPServer
     if local_demo and host not in ('127.0.0.1', 'localhost'):
         raise ValueError('DEMO sin login solo admite --host 127.0.0.1 o localhost')
+    if erp_workspace is not None:
+        if host != '127.0.0.1' or Path(db_path).resolve() != erp_workspace.path.resolve():
+            raise ValueError('ERP de simulación exige su base propia y localhost')
+        erp_workspace.verify()
     app = server.create_app()
+    app.config['ERP_SIMULATION'] = erp_workspace is not None
     app.config['COOKIE_SECURE'] = host not in ('127.0.0.1', 'localhost')
-    httpd = HTTPServer(app, host=host, port=port)
+    httpd = HTTPServer(app, host=host, port=port, local_demo=local_demo or erp_workspace is not None)
     server.DB = str(Path(db_path).resolve())
     try:
         server.init()
+        if erp_workspace is not None:
+            from erp import initialize
+            initialize()
         if local_demo:
             import security
             app.config['LOCAL_DEMO_TOKEN_HASH'] = security.prepare_local_demo()

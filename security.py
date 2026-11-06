@@ -42,7 +42,8 @@ def require_local_demo_request():
         raise RequestError('DEMO solo está disponible en localhost', 403)
     if request.headers.get('Sec-Fetch-Site') == 'cross-site':
         raise RequestError('DEMO no admite acceso desde otra web', 403)
-    if any(h in request.headers for h in ('Forwarded','X-Forwarded-For','X-Forwarded-Host','X-Forwarded-Proto')):
+    if any(h.lower() == 'forwarded' or h.lower().startswith('x-forwarded-')
+           for h in request.headers.keys()):
         raise RequestError('DEMO no admite proxies', 403)
     origin = request.headers.get('Origin')
     if origin and origin != request.host_url.rstrip('/'):

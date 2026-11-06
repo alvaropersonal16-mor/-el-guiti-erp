@@ -37,7 +37,7 @@ CATALOG=[
  ('c029','Gamba blanca (1/2 Ración)','cocina','Mariscos'),
  ('c030','Gamba al ajillo','cocina','Mariscos'),
  ('c031','Cigalas','cocina','Mariscos'),
- ('c032','Pulpo al horno','cocina','Mariscos'),
+ ('c032','Pulpo al horno','barra','Mariscos'),
  ('c033','Bocas de mar','cocina','Mariscos'),
  ('c034','Colas de mar','cocina','Mariscos'),
  ('c035','Pinzas de cangrejo','cocina','Mariscos'),

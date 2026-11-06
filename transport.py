@@ -21,7 +21,7 @@ class StrictChannel(HTTPChannel):
 
 
 class HTTPServer:
-    def __init__(self, app, host='127.0.0.1', port=8765):
+    def __init__(self, app, host='127.0.0.1', port=8765, *, local_demo=False):
         self._stop = threading.Event()
         self._map = {}
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
@@ -35,7 +35,10 @@ class HTTPServer:
                                         threads=8, channel_timeout=15,
                                         max_request_body_size=100002,
                                         max_request_header_size=16384,
+                                        clear_untrusted_proxy_headers=not local_demo,
                                         expose_tracebacks=False)
+            # DEMO must see the original proxy headers to reject the request.
+            # Waitress otherwise removes this evidence before the Flask guard.
             self._server.channel_class = StrictChannel
         except BaseException:
             sock.close()

@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#101c26">
+  <title>El Guiti · Barra</title>
+  <link rel="stylesheet" href="/kds/assets/kds.css">
+  <script src="/kds/assets/kds.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <h1 id="title">Barra</h1>
+  <span id="count" class="count">—</span>
+  <span id="clock" class="clock"></span>
+  <span class="spacer"></span>
+  <button id="undo" class="tool" disabled>↶ Deshacer</button>
+  <button id="sound" class="tool" aria-pressed="false">🔕 Aviso</button>
+  <button id="full" class="tool">⛶</button>
+  <span id="net" class="net" title="Conexión">●</span>
+</header>
+<main id="board" class="board" aria-live="polite"></main>
+<div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

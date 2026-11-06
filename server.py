@@ -1,5 +1,5 @@
 import json, sqlite3, threading, time, os, re, uuid
-from flask import Flask, request, jsonify, send_file, g, has_request_context
+from flask import Flask, request, jsonify, send_file, g, has_request_context, current_app
 from werkzeug.exceptions import HTTPException
 from contextlib import contextmanager
 from migrations import migrate, SCHEMA_VERSION
@@ -7,6 +7,13 @@ import security
 ROOT=os.path.dirname(__file__); DB=os.path.join(ROOT,'guiti.db'); LOCK=threading.RLock()
 from catalog import CATALOG
 MENU=[(name,station) for _,name,station,_ in CATALOG]
+
+def request_catalog(db=None):
+ # En la simulación ERP la carta es editable: se lee de la base (productos activos).
+ if has_request_context() and current_app.config.get('ERP_SIMULATION'):
+  from erp_menu import active_catalog
+  return active_catalog(db)
+ return CATALOG
 
 class RequestError(ValueError):
  def __init__(self,message,status=400):super().__init__(message);self.status=status
@@ -20,19 +27,27 @@ def boolean(value,name):
  if type(value) is not bool:raise RequestError(f'{name}: debe ser booleano')
  return value
 
+def max_table():
+ # Con ERP las mesas son dinámicas (registro erp_tables); sin ERP se mantiene 1..35.
+ return 9999 if has_request_context() and current_app.config.get('ERP_SIMULATION') else 35
+
 def validate(path,data):
  if not isinstance(data,dict):raise RequestError('Se requiere un objeto JSON')
  if path=='/api/order':
-  integer(data.get('table'),'Mesa',1,35)
+  integer(data.get('table'),'Mesa',1,max_table())
   items=data.get('items')
   if not isinstance(items,list) or not 1<=len(items)<=40:raise RequestError('Se requieren entre 1 y 40 productos')
+  known={entry[1] for entry in request_catalog()}
   for item in items:
    if not isinstance(item,dict):raise RequestError('Producto no válido')
    name=item.get('name')
-   if not isinstance(name,str) or name not in dict(MENU):raise RequestError('Producto desconocido')
+   if not isinstance(name,str) or name not in known:raise RequestError('Producto desconocido o retirado de la carta')
    integer(item.get('qty'),'Cantidad',1,99)
    note=item.get('note')
    if note is not None and (not isinstance(note,str) or len(note.strip())>120 or any(ord(ch)<32 for ch in note)):raise RequestError('Comentario: texto de hasta 120 caracteres')
+   extras=item.get('supplements',[])
+   if extras and not current_app.config.get('ERP_SIMULATION'):raise RequestError('Suplementos no disponibles')
+   if not isinstance(extras,list) or len(extras)>6 or any(not isinstance(x,str) or not re.fullmatch('[a-z_]{1,30}',x) for x in extras) or len(set(extras))!=len(extras):raise RequestError('Suplementos inválidos')
   boolean(data.get('pause',False),'Pausa')
   if not isinstance(data.get('request_id'),str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,100}',data['request_id']):
    raise RequestError('request_id: identificador de 16 a 100 caracteres alfanuméricos, guion o guion bajo')
@@ -46,6 +61,9 @@ def validate(path,data):
    if not isinstance(explanation,str) or len(explanation)>500 or (data['reason']=='other' and not explanation.strip()):raise RequestError('Otro requiere explicacion de 1 a 500 caracteres')
  elif path in ('/api/pick-ticket','/api/undo-ticket'):
   integer(data.get('command_id'),'Comanda',1)
+  if 'destination' in data:
+   if not current_app.config.get('ERP_SIMULATION'):raise RequestError('Destinos de barra no disponibles')
+   if data['destination'] not in ('bebidas','tapas'):raise RequestError('Destino de barra inválido')
   lines=data.get('lines')
   if not isinstance(lines,list) or not 1<=len(lines)<=40:raise RequestError('Lineas del ticket: entre 1 y 40')
   for line in lines:
@@ -56,7 +74,7 @@ def validate(path,data):
   integer(data.get('batch'),'Comanda',1)
   if path=='/api/pause':boolean(data.get('pause'),'Pausa')
  elif path=='/api/close-table':
-  integer(data.get('table'),'Mesa',1,35);integer(data.get('session_id'),'Visita',1)
+  integer(data.get('table'),'Mesa',1,max_table());integer(data.get('session_id'),'Visita',1)
  elif path!='/api/reset':raise RequestError('Ruta desconocida',404)
  return data
 
@@ -79,6 +97,8 @@ def event(c,kind,info):
  elif info.get('batch'):
   row=c.execute('SELECT table_no AS \"table\",command_id,session_id FROM batches WHERE id=?',(info['batch'],)).fetchone()
   if row:info={**dict(row),**info}
+ client=request.headers.get('X-Client') if has_request_context() else None
+ if client in ('tpv','erp'):info={**info,'client':client}
  entity={k:info[k] for k in ('id','batch','table','session_id','command_id') if k in info}
  c.execute('INSERT INTO events(at,kind,info,actor,device,request_id,entity) VALUES(?,?,?,?,?,?,?)',
   (time.time(),kind,json.dumps(info,ensure_ascii=False),actor['username'] if actor else None,actor['device'] if actor else None,getattr(g,'request_id',None) if has_request_context() else None,json.dumps(entity)))
@@ -100,12 +120,26 @@ def state(*,history=False):
   batches='SELECT * FROM batches ORDER BY id' if history else 'SELECT b.* FROM batches b JOIN table_sessions s ON s.id=b.session_id WHERE b.picked IS NULL AND b.finished_at IS NULL AND s.closed IS NULL ORDER BY b.id'
   commands='SELECT * FROM command_headers ORDER BY id' if history else 'SELECT h.* FROM command_headers h JOIN table_sessions s ON s.id=h.session_id WHERE s.closed IS NULL AND h.id IN (SELECT command_id FROM orders WHERE picked IS NULL AND cancelled IS NULL) ORDER BY h.id'
   sessions='SELECT * FROM table_sessions ORDER BY id' if history else 'SELECT * FROM table_sessions WHERE closed IS NULL ORDER BY id'
-  return {'schema_version':SCHEMA_VERSION,'table_versions':dict(c.execute('SELECT table_no,generation FROM table_epochs')),'sessions':[dict(x) for x in c.execute(sessions)],'commands':[dict(x) for x in c.execute(commands)],'revision':int(meta['revision']),'instance_id':meta['instance_id'],'orders':[dict(x) for x in c.execute(orders)], 'batches':[dict(x) for x in c.execute(batches)], 'menu':[{'id':i,'name':n,'station':s,'category':c} for i,n,s,c in CATALOG], 'events':[dict(x) for x in c.execute('SELECT * FROM events ORDER BY id DESC LIMIT 20')], 'now':time.time()}
+  extra={'table_labels':dict(c.execute('SELECT table_no,label FROM erp_tables WHERE active=1 ORDER BY sort_order,table_no'))} if has_request_context() and current_app.config.get('ERP_SIMULATION') else {}
+  return {**extra,'schema_version':SCHEMA_VERSION,'table_versions':dict(c.execute('SELECT table_no,generation FROM table_epochs')),'sessions':[dict(x) for x in c.execute(sessions)],'commands':[dict(x) for x in c.execute(commands)],'revision':int(meta['revision']),'instance_id':meta['instance_id'],'orders':[dict(x) for x in c.execute(orders)], 'batches':[dict(x) for x in c.execute(batches)], 'menu':[{'id':i,'name':n,'station':s,'category':c} for i,n,s,c in request_catalog()], 'events':[dict(x) for x in c.execute('SELECT * FROM events ORDER BY id DESC LIMIT 20')], 'now':time.time()}
 
 def ensure_open(c,command_id):
  session=c.execute('SELECT s.* FROM table_sessions s JOIN command_headers h ON h.session_id=s.id WHERE h.id=?',(command_id,)).fetchone()
  if not session or session['closed'] is not None:raise RequestError('La visita de esta mesa está cerrada',409)
  return session['id']
+
+def cancel_operational_line(c,o,reason,explanation):
+ """Anula una línea pendiente completa y aplica las reglas de estación T20."""
+ session_id=ensure_open(c,o['command_id'])
+ cancelled=time.time()
+ c.execute('UPDATE orders SET cancelled=?,cancelled_by=?,cancel_reason=?,cancel_explanation=?,version=version+1 WHERE id=?',(cancelled,g.actor['id'],reason,explanation,o['id']))
+ if o['station']=='cocina':
+  remaining=c.execute("SELECT 1 FROM orders o JOIN command_headers h ON h.id=o.command_id WHERE h.session_id=? AND o.station='cocina' AND o.picked IS NULL AND o.cancelled IS NULL LIMIT 1",(session_id,)).fetchone()
+  if not remaining:c.execute('UPDATE batches SET activation_blocked=1 WHERE session_id=? AND activated=0 AND picked IS NULL AND finished_at IS NULL',(session_id,))
+ elif o['station']=='montaditos' and not c.execute("SELECT 1 FROM orders WHERE batch=? AND picked IS NULL AND cancelled IS NULL LIMIT 1",(o['batch'],)).fetchone():
+  c.execute('UPDATE batches SET finished_at=? WHERE id=?',(cancelled,o['batch']))
+ event(c,'cancel',{'id':o['id'],'table':o['table_no'],'session_id':session_id,'command_id':o['command_id'],'product':o['product'],'qty':o['qty'],'reason':reason,'explanation':explanation,'cancelled_at':cancelled,'version':o['version']+1})
+
 def action(path,data):
  with LOCK,conn() as c:
   c.execute('BEGIN IMMEDIATE')
@@ -128,6 +162,8 @@ def action(path,data):
     if previous_data!=payload_data:raise RequestError('Ese identificador ya se usó con otra comanda',409)
     return json.loads(previous['result'])
    table=data['table'];items=data['items']
+   if current_app.config.get('ERP_SIMULATION') and not c.execute('SELECT 1 FROM erp_tables WHERE table_no=? AND active=1',(table,)).fetchone():
+    raise RequestError('Mesa no disponible: no existe o está retirada',409)
    if 'session_id' not in data:raise RequestError('Falta la visita esperada de la mesa')
    session=c.execute('SELECT id FROM table_sessions WHERE table_no=? AND closed IS NULL',(table,)).fetchone()
    current=session['id'] if session else None
@@ -139,10 +175,22 @@ def action(path,data):
     current=c.execute('INSERT INTO table_sessions(table_no,opened) VALUES(?,?)',(table,time.time())).lastrowid
     c.execute('UPDATE table_epochs SET generation=generation+1 WHERE table_no=?',(table,))
    command_id=c.execute('INSERT INTO command_headers(table_no,created,request_id,session_id) VALUES(?,?,?,?)',(table,time.time(),request_id,current)).lastrowid
-   selected=[]
+   selected=[];stations={entry[1]:entry[2] for entry in request_catalog(c)}
    for item in items:
-    name=item['name'];qty=item['qty'];station=dict(MENU)[name]
-    selected.append((name,station,qty,(item.get('note') or '').strip() or None))
+    name=item['name'];qty=item['qty']
+    if name not in stations:raise RequestError('Producto retirado de la carta',409)
+    station=stations[name]
+    note=(item.get('note') or '').strip()
+    extras=item.get('supplements',[])
+    if extras:
+     names=[]
+     for extra_id in extras:
+      extra=c.execute('SELECT name FROM erp_supplements WHERE id=? AND active=1',(extra_id,)).fetchone()
+      if not extra:raise RequestError('Suplemento desconocido',400)
+      names.append(extra['name'])
+     note=' · '.join(filter(None,[note,', '.join(names)]))
+     if len(note)>120:raise RequestError('Observación y suplementos superan 120 caracteres')
+    selected.append((name,station,qty,note or None))
    has_m=any(s=='montaditos' for _,s,_,_ in selected)
    batch=None
    if has_m:
@@ -152,6 +200,12 @@ def action(path,data):
    for name,station,qty,note in selected:
     c.execute('INSERT INTO orders(table_no,product,station,qty,created,batch,command_id,note) VALUES(?,?,?,?,?,?,?,?)',(table,name,station,qty,time.time(),batch or 0,command_id,note))
     order_ids.append(c.execute('SELECT last_insert_rowid()').fetchone()[0])
+   if current_app.config.get('ERP_SIMULATION'):
+    from erp import add_charges
+    add_charges(c,current,order_ids,items)
+    from erp_menu import enqueue_chits,assign_destinations
+    assign_destinations(c,command_id)
+    enqueue_chits(c,command_id,table,selected)
    event(c,'order',{'table':table,'items':selected,'batch':batch,'command_id':command_id,'session_id':current,'order_ids':order_ids})
    result={'ok':True,'request_id':request_id,'order_ids':order_ids,'batch':batch,'command_id':command_id}
    c.execute('INSERT INTO requests(request_id,payload,result,actor_id) VALUES(?,?,?,?)',(request_id,payload,json.dumps(result),g.actor['id']))
@@ -179,6 +233,7 @@ def action(path,data):
   elif path in ('/api/pick-ticket','/api/undo-ticket'):
    undo=path=='/api/undo-ticket';now=time.time();wanted={l['id']:l['version'] for l in data['lines']}
    rows=c.execute("SELECT * FROM orders WHERE command_id=? AND station='barra' AND cancelled IS NULL AND picked IS %s NULL ORDER BY id"%('NOT' if undo else ''),(data['command_id'],)).fetchall()
+   if data.get('destination'):rows=[r for r in rows if (r['destination'] or 'bebidas')==data['destination']]  # tablet de bebidas o de tapas
    if undo:rows=[r for r in rows if r['id'] in wanted]
    if not rows or {r['id'] for r in rows}!=set(wanted) or any(r['version']!=wanted[r['id']] for r in rows):
     raise RequestError('El ticket ha cambiado en otra pantalla. Actualiza antes de continuar.',409)
@@ -222,18 +277,19 @@ def action(path,data):
    o=c.execute('SELECT * FROM orders WHERE id=?',(data['id'],)).fetchone()
    if not o or o['cancelled'] is not None or o['picked'] is not None or o['version']!=data['version']:raise RequestError('La linea ya ha cambiado. Revisa antes de anular.',409)
    session_id=ensure_open(c,o['command_id'])
-   cancelled=time.time()
-   c.execute('UPDATE orders SET cancelled=?,cancelled_by=?,cancel_reason=?,cancel_explanation=?,version=version+1 WHERE id=?',(cancelled,g.actor['id'],data['reason'],data.get('explanation','').strip(),o['id']))
-   if o['station']=='cocina':
-    remaining=c.execute("SELECT 1 FROM orders o JOIN command_headers h ON h.id=o.command_id WHERE h.session_id=? AND o.station='cocina' AND o.picked IS NULL AND o.cancelled IS NULL LIMIT 1",(session_id,)).fetchone()
-    if not remaining:c.execute('UPDATE batches SET activation_blocked=1 WHERE session_id=? AND activated=0 AND picked IS NULL AND finished_at IS NULL',(session_id,))
-   elif o['station']=='montaditos' and not c.execute("SELECT 1 FROM orders WHERE batch=? AND picked IS NULL AND cancelled IS NULL LIMIT 1",(o['batch'],)).fetchone():
-    c.execute('UPDATE batches SET finished_at=? WHERE id=?',(cancelled,o['batch']))
+   if current_app.config.get('ERP_SIMULATION'):
+    from erp import cancel_pending_charge
+    cancel_pending_charge(c,o['id'],g.actor['id'])
+   cancel_operational_line(c,o,data['reason'],data.get('explanation','').strip())
    result={'ok':True,'id':o['id'],'version':o['version']+1}
-   event(c,'cancel',{'id':o['id'],'table':o['table_no'],'session_id':session_id,'command_id':o['command_id'],'product':o['product'],'qty':o['qty'],'reason':data['reason'],'explanation':data.get('explanation','').strip(),'cancelled_at':cancelled,'version':o['version']+1})
   elif path=='/api/close-table':
    session=c.execute('SELECT * FROM table_sessions WHERE id=? AND table_no=?',(data['session_id'],data['table'])).fetchone()
    if not session or session['closed'] is not None:raise RequestError('La visita ya no está abierta',409)
+   if current_app.config.get('ERP_SIMULATION'):
+    from erp import debt_block
+    blocked=debt_block(c,session['id'])
+    if blocked:
+     error=RequestError(blocked,409);error.code='debt_pending';raise error
    if c.execute('SELECT 1 FROM orders o JOIN command_headers h ON h.id=o.command_id WHERE h.session_id=? AND o.picked IS NULL AND o.cancelled IS NULL LIMIT 1',(session['id'],)).fetchone():raise RequestError('No se puede cerrar: quedan productos pendientes',409)
    c.execute('UPDATE table_sessions SET closed=? WHERE id=?',(time.time(),session['id']))
    c.execute('UPDATE table_epochs SET generation=generation+1 WHERE table_no=?',(data['table'],))
@@ -252,11 +308,14 @@ def create_app():
  app.config['MAX_CONTENT_LENGTH']=100000
  app.config['COOKIE_SECURE']=True
  app.config['LOCAL_DEMO_TOKEN_HASH']=None
+ app.config['ERP_SIMULATION']=False
+ from erp import blueprint as erp_blueprint
+ app.register_blueprint(erp_blueprint)
  from werkzeug.security import generate_password_hash
  app.config['DUMMY_PASSWORD_HASH']=generate_password_hash(uuid.uuid4().hex)
  @app.before_request
  def protect():
-  if app.config['LOCAL_DEMO_TOKEN_HASH']:security.require_local_demo_request()
+  if app.config['LOCAL_DEMO_TOKEN_HASH'] or app.config['ERP_SIMULATION']:security.require_local_demo_request()
   if request.path.startswith('/api/'):
    origin=request.headers.get('Origin')
    if origin and origin!=request.host_url.rstrip('/') :raise RequestError('Origen no permitido',403)
@@ -299,6 +358,44 @@ def create_app():
   root=os.path.realpath(ROOT);filename=os.path.join(root,'index.html')
   if os.path.normcase(os.path.realpath(filename))!=os.path.normcase(filename):raise RequestError('Archivo no publicado',404)
   return send_file(filename,mimetype='text/html',conditional=False)
+ @app.get('/erp')
+ @app.get('/erp/<asset>')
+ def erp_frontend(asset='index.html'):
+  if not app.config['ERP_SIMULATION']:raise RequestError('ERP no disponible',404)
+  types={'index.html':'text/html','erp.css':'text/css','erp.js':'text/javascript','erp_menu.js':'text/javascript','erp_floor.js':'text/javascript'}
+  if asset not in types:raise RequestError('Archivo no publicado',404)
+  filename=os.path.join(ROOT,'erp_ui',asset)
+  return send_file(filename,mimetype=types[asset],conditional=False)
+ @app.get('/pda')
+ def pda_frontend():
+  # Comandero nuevo (estilo comandero digital). La PDA clásica sigue en /?view=pda.
+  if not app.config['ERP_SIMULATION']:raise RequestError('Comandero no disponible',404)
+  return send_file(os.path.join(ROOT,'pos_ui','pda.html'),mimetype='text/html',conditional=False)
+ @app.get('/pos/<asset>')
+ def pos_assets(asset):
+  if not app.config['ERP_SIMULATION']:raise RequestError('No disponible',404)
+  types={'core.js':'text/javascript','pda.js':'text/javascript','pda.css':'text/css'}
+  if asset not in types:raise RequestError('Archivo no publicado',404)
+  return send_file(os.path.join(ROOT,'pos_ui',asset),mimetype=types[asset],conditional=False)
+ @app.get('/kds/<destination>')
+ def kds_frontend(destination):
+  # Tablets de barra: una por destino. Mismo servidor y mismo estado que el resto.
+  if not app.config['ERP_SIMULATION']:raise RequestError('KDS de barra por destino no disponible',404)
+  if destination not in ('bebidas','tapas'):raise RequestError('Destino desconocido',404)
+  return send_file(os.path.join(ROOT,'kds_ui','index.html'),mimetype='text/html',conditional=False)
+ @app.get('/kds/assets/<asset>')
+ def kds_assets(asset):
+  if not app.config['ERP_SIMULATION']:raise RequestError('No disponible',404)
+  types={'kds.css':'text/css','kds.js':'text/javascript'}
+  if asset not in types:raise RequestError('Archivo no publicado',404)
+  return send_file(os.path.join(ROOT,'kds_ui',asset),mimetype=types[asset],conditional=False)
+ @app.get('/tpv')
+ @app.get('/tpv/<asset>')
+ def tpv_frontend(asset='index.html'):
+  if not app.config['ERP_SIMULATION']:raise RequestError('TPV no disponible',404)
+  types={'index.html':'text/html','tpv.css':'text/css','tpv.js':'text/javascript'}
+  if asset not in types:raise RequestError('Archivo no publicado',404)
+  return send_file(os.path.join(ROOT,'tpv_ui',asset),mimetype=types[asset],conditional=False)
  @app.get('/api/state')
  def get_state():return jsonify(state())
  @app.get('/api/history')
@@ -307,10 +404,21 @@ def create_app():
   try:
    table=int(request.args.get('table','0'));after=int(request.args.get('after','0'))
   except ValueError:raise RequestError('Mesa o cursor invalido')
-  integer(table,'Mesa',1,35);integer(after,'Cursor',0)
+  integer(table,'Mesa',1,max_table());integer(after,'Cursor',0)
   with conn() as c:
    rows=[dict(r) for r in c.execute('SELECT o.*,h.session_id,u.username AS cancelled_by_name FROM orders o JOIN command_headers h ON h.id=o.command_id LEFT JOIN users u ON u.id=o.cancelled_by WHERE o.table_no=? AND o.id>? ORDER BY o.id LIMIT 200',(table,after))]
   return jsonify(orders=rows,next_after=rows[-1]['id'] if rows else after)
+ @app.get('/api/bar-history')
+ def bar_history():
+  if g.actor['role'] not in ('admin','barra'):raise RequestError('Sin permiso de historial de barra',403)
+  try:before=int(request.args.get('before','0'))
+  except ValueError:raise RequestError('Cursor invalido')
+  integer(before,'Cursor',0)
+  with conn() as c:
+   commands=[r['command_id'] for r in c.execute("SELECT DISTINCT command_id FROM orders WHERE station='barra' AND (picked IS NOT NULL OR cancelled IS NOT NULL) AND (?=0 OR command_id<?) ORDER BY command_id DESC LIMIT 41",(before,before))]
+   page=commands[:40]
+   rows=[dict(r) for r in c.execute("SELECT o.*,h.session_id FROM orders o JOIN command_headers h ON h.id=o.command_id WHERE o.station='barra' AND o.command_id IN (%s) ORDER BY o.command_id,o.id" % ','.join('?' for _ in page),page)] if page else []
+  return jsonify(orders=rows,next_before=page[-1] if len(commands)>40 else None)
  @app.get('/api/undo-candidate')
  def undo_candidate():
   security.authorize('undo')
@@ -338,7 +446,11 @@ def create_app():
   data=validate(request.path,json.loads(body.decode('utf-8'),parse_constant=reject_constant))
   g.request_id=data['request_id'] if operation=='order' else request.headers.get('X-Request-ID')
   if not isinstance(g.request_id,str) or not re.fullmatch(r'[A-Za-z0-9_-]{16,100}',g.request_id):raise RequestError('Falta identificador de accion valido')
-  return jsonify(action(request.path,data))
+  result=action(request.path,data)
+  if operation=='order' and app.config['ERP_SIMULATION']:
+   from erp_menu import dispatch
+   dispatch()  # comandas impresas, después del commit
+  return jsonify(result)
  return app
 
 if __name__=='__main__':

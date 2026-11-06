@@ -1,0 +1,19 @@
+[options]
+db_host = db
+db_port = 5432
+db_user = odoo
+db_name = guiti_spike_f1
+dbfilter = ^guiti_spike_f1$
+list_db = False
+proxy_mode = True
+http_interface = 0.0.0.0
+http_port = 8069
+workers = 0
+max_cron_threads = 0
+db_maxconn = 16
+data_dir = /var/lib/odoo
+addons_path = /mnt/extra-addons
+log_level = warn
+smtp_server = 127.0.0.1
+smtp_port = 1
+without_demo = all

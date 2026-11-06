@@ -87,3 +87,9 @@ class LocalDemo(unittest.TestCase):
         for host in ('0.0.0.0','192.168.1.5','127.0.0.2'):
             with self.assertRaises(ValueError):create_server(path,host=host,port=0,local_demo=True)
         self.assertFalse(path.exists())
+
+    def test_real_http_does_not_strip_evidence_of_proxy_before_demo_guard(self):
+        for header in ('Forwarded', 'X-Forwarded-For', 'X-Forwarded-Host',
+                       'X-Forwarded-Proto', 'X-Forwarded-Port', 'X-Forwarded-Prefix'):
+            with self.subTest(header=header):
+                self.request('/api/me', headers={header:'127.0.0.1'}, expected=403)

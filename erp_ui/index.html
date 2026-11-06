@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>El Guiti · Gestión</title>
+  <link rel="stylesheet" href="/erp/erp.css">
+  <script src="/erp/erp.js" defer></script>
+  <script src="/erp/erp_menu.js" defer></script>
+  <script src="/erp/erp_floor.js" defer></script>
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark">G</span><span>el guiti<small>GESTIÓN DEL RESTAURANTE</small></span></div>
+    <div class="side-caption">ESPACIO DE TRABAJO</div>
+    <nav aria-label="Navegación principal">
+      <button class="nav active" data-page="dashboard"><span>◫</span> Panel general</button>
+      <button class="nav" data-page="tpv"><span>▦</span> Punto de venta</button>
+      <button class="nav" data-page="accounts"><span>≡</span> Cuentas</button>
+      <button class="nav" data-page="carta"><span>☰</span> Carta</button>
+      <button class="nav" data-page="printers"><span>⎙</span> Impresoras</button>
+      <button class="nav" data-page="floor"><span>▣</span> Plano de sala</button>
+      <button class="nav" data-page="audit"><span>☷</span> Auditoría</button>
+    </nav>
+    <div class="side-caption screens-caption">PANTALLAS DE SERVICIO</div>
+    <div class="screen-links"><a href="/pda" target="_blank" rel="noopener">Comandero ↗</a><a href="/tpv" target="_blank" rel="noopener">TPV ↗</a><a href="/kds/bebidas" target="_blank" rel="noopener">Bebidas ↗</a><a href="/kds/tapas" target="_blank" rel="noopener">Tapas ↗</a><a href="/?view=pda" target="_blank" rel="noopener">PDA ↗</a><a href="/?view=cocina" target="_blank" rel="noopener">Cocina ↗</a><a href="/?view=montaditos" target="_blank" rel="noopener">Montaditos ↗</a><a href="/?view=barra" target="_blank" rel="noopener">Barra ↗</a></div>
+    <div class="side-bottom"><span class="status-dot"></span> Entorno de simulación<br><small>Carta y precios ficticios</small></div>
+  </aside>
+  <main>
+    <header class="topbar"><div>El Guiti <span class="sep">/</span> <span id="breadcrumb">Panel general</span></div><div class="top-right"><button class="refresh-button" id="refresh" aria-label="Actualizar datos">↻</button><span class="simulation">● SIMULACIÓN</span><span id="identity">Conectando…</span></div></header>
+    <div class="content">
+      <div class="notice" id="notice" role="status">Conectando con el servidor de simulación…</div>
+      <button class="secondary" id="clear-stale" hidden>Descartar borradores de una simulación anterior</button>
+      <section id="dashboard" class="page">
+        <div class="heading"><div><p class="eyebrow">TU RESTAURANTE, EN ORDEN</p><h1>Panel general</h1><p>Una visión rápida de lo que sucede en sala.</p></div><button class="primary" data-go="tpv">+ Nueva comanda</button></div>
+        <div class="metrics"><article><span>Mesas activas</span><strong id="metric-tables">—</strong><small>Visitas en curso</small></article><article><span>Cuentas abiertas</span><strong id="metric-accounts">—</strong><small>En visitas activas</small></article><article><span>Cargos vigentes</span><strong id="metric-charged">—</strong><small>Tras anulaciones</small></article><article><span>Saldo pendiente</span><strong id="metric-balance">—</strong><small>Incluye impagos</small></article><article><span>Cobros</span><strong id="metric-paid">—</strong><small>Antes de devoluciones</small></article><article><span>Devoluciones</span><strong id="metric-refunds">—</strong><small>Simuladas</small></article><article><span>Impagos pendientes</span><strong id="metric-incidents">—</strong><small>Mesas ya liberadas</small></article><article><span>Resuelto sin cobro</span><strong id="metric-waived">—</strong><small>No suma como cobro</small></article></div>
+        <div class="section-title"><div><h2>En sala ahora</h2><p>Preparación pendiente y cobros netos por método (turno simulado)</p></div></div>
+        <div class="metrics" id="live-metrics"><article><span>Cocina pendiente</span><strong id="live-cocina">—</strong><small>Líneas sin recoger</small></article><article><span>Montaditos pendientes</span><strong id="live-montaditos">—</strong><small>Incluye en espera</small></article><article><span>Barra pendiente</span><strong id="live-barra">—</strong><small id="live-barra-split">Bebidas · Tapas</small></article><article><span>Comandas</span><strong id="live-commands">—</strong><small>PDA y TPV, mismo núcleo</small></article><article><span>Efectivo neto</span><strong id="live-cash">—</strong><small>Tras devoluciones</small></article><article><span>Tarjeta neta</span><strong id="live-card">—</strong><small>Tras devoluciones</small></article></div>
+        <div class="section-title"><div><h2>Actividad de sala</h2><p>Cuentas cargadas</p></div><button class="text-button" data-go="accounts">Ver cuentas →</button></div>
+        <div class="card"><div id="recent" class="empty">Todavía no hay cuentas registradas.</div></div>
+      </section>
+      <section id="tpv" class="page" hidden><div class="heading"><div><p class="eyebrow">PUNTO DE VENTA</p><h1>Crear comanda</h1><p>Selecciona una mesa y añade productos.</p></div></div><div id="pos"></div></section>
+      <section id="accounts" class="page" hidden><div class="heading"><div><p class="eyebrow">SEGUIMIENTO</p><h1>Cuentas</h1><p>Busca entre las cuentas cargadas; usa «Ver más cuentas» para ampliar la lista.</p></div></div><div class="card controls"><label>Buscar mesa o cuenta <input id="account-search" type="search" placeholder="Ej. 12"></label><label>Estado <select id="account-filter"><option value="all">Todos</option><option value="open">Abiertas</option><option value="incident">Impagos</option><option value="settled">Saldadas</option><option value="waived">Resueltas sin cobro</option></select></label></div><div class="card" id="accounts-list"></div><button class="secondary" id="accounts-more" hidden>Ver más cuentas</button><div id="account-detail"></div></section>
+      <section id="carta" class="page" hidden><div class="heading"><div><p class="eyebrow">CARTA</p><h1>Productos y precios</h1><p>Lo que cambies aquí aparece al momento en PDA, TPV y pantallas.</p></div></div><div id="carta-body"></div></section>
+      <section id="floor" class="page" hidden><div class="heading"><div><p class="eyebrow">SALA</p><h1>Plano de sala</h1><p>Coloca las mesas como están en el local. Lo usan el comandero y el TPV.</p></div></div><div id="floor-body"></div></section>
+      <section id="printers" class="page" hidden><div class="heading"><div><p class="eyebrow">IMPRESIÓN</p><h1>Impresoras y tickets</h1><p>Pre-cuentas y comandas impresas por estación.</p></div></div><div id="printers-body"></div></section>
+      <section id="audit" class="page" hidden><div class="heading"><div><p class="eyebrow">TRAZABILIDAD</p><h1>Auditoría y permisos</h1><p>Acciones registradas en la simulación.</p></div></div><div class="section-title"><h2>Permiso de encargado</h2></div><div class="card" id="manager-list"></div><div class="section-title"><h2>Movimientos</h2></div><div class="card" id="audit-list"></div><button class="secondary" id="audit-more">Ver más movimientos</button></section>
+    </div>
+  </main>
+</div>
+</body>
+</html>

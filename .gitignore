@@ -104,3 +104,37 @@ desktop.ini
 .idea/
 .vscode/
 *.swp
+
+# Plantilla de variables sin credenciales: sí se publica (excepción a .env.*).
+!.env.example
+
+# Python / Flask adicionales.
+*.so
+.tox/
+.nox/
+.hypothesis/
+.ipynb_checkpoints/
+instance/
+.webassets-cache
+pip-wheel-metadata/
+
+# SQLite: diarios y temporales con otros nombres.
+*.db-journal
+*.sqlite-journal
+*-wal
+*-shm
+
+# Copias y salidas de pruebas locales (impresora virtual, simulaciones conservadas).
+impresiones/
+el-guiti-erp-*/
+
+# VS Code / editores (se mantienen fuera; cada PC tiene su configuración).
+*.code-workspace
+.history/
+
+# Windows.
+ehthumbs.db
+ehthumbs_vista.db
+[Dd]esktop.ini
+$RECYCLE.BIN/
+*.lnk

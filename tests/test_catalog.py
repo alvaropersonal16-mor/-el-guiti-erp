@@ -12,9 +12,10 @@ class RealCatalog(IsolatedHTTPCase):
             self.assertIn(station, ('cocina', 'montaditos', 'barra'))
             expected = {'Entrantes y tapas': 'barra', 'Ensaladas': 'barra', 'Bebidas': 'barra', 'Cafés y copas': 'barra',
                         'Bocadillos': 'montaditos', 'Montaditos y carnes': 'montaditos', 'Mariscos': 'cocina', 'Rebozados y frituras': 'cocina'}[category]
+            if name == 'Pulpo al horno': expected = 'barra'  # excepción pedida: el pulpo se sirve desde barra
             self.assertEqual(station, expected, name)
         count = lambda s: sum(p[2] == s for p in CATALOG)
-        self.assertEqual((count('cocina'), count('montaditos'), count('barra')), (28, 32, 53))
+        self.assertEqual((count('cocina'), count('montaditos'), count('barra')), (27, 32, 54))
         menu = self.state()['menu']
         self.assertEqual([m['id'] for m in menu], ids)
 

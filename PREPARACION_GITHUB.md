@@ -60,3 +60,12 @@ Revisar `git diff --cached --stat`, `git diff --cached`, `git status --short` y 
 Con destino, privacidad y autorización ya comprobados, se ejecuta el commit inicial y primer push de main, sin force. Si cambia cualquier archivo antes de publicar, repetir el inventario y la revisión de secretos/diff para esa nueva versión. La conexión de GitHub por sí sola no se consideró autorización.
 
 Revisión final del índice anterior al commit: **78 archivos**, coincidentes con PUBLICACION_ARCHIVOS.txt; ninguno ignorado añadido, ningún binario/SQLite ni patrón de secreto detectado en los blobs preparados. `git diff --cached --check` OK; sin diferencias locales respecto del índice. El repositorio inicial no tenía commits; origin se configuró solo después de verificar el destino autorizado. Los avisos LF/CRLF de Git corresponden a normalización de finales de línea en Windows, no a cambios de lógica. Se han comprobado las salidas 0 de las baterías principal, spike, optimizada y de navegador.
+
+## Segunda publicación: repositorio privado el-guiti-erp (6 de noviembre de 2026)
+
+- Destino solicitado: **alvaropersonal16-mor/el-guiti-erp**, privado. Al preparar no existía (GitHub responde «not found» con las credenciales de la cuenta); debe crearse vacío y privado antes del push.
+- El repositorio anterior **el.guiti.pda** (remoto `origin`, commit `afee98a`) es privado: la API anónima responde 404 y `git ls-remote` autenticado responde.
+- Historial revisado completo (`git log -p --all`): solo contraseñas ficticias de pruebas (`test-only-password-12345`) y el correo del autor de los commits. Sin claves, tokens ni bases.
+- Archivos nuevos y modificados revisados por patrones de secretos, correos e IP: solo credenciales ficticias de tests, referencias a ficheros de secretos externos (`/run/secrets/...`) en `infra/` e IP de documentación (198.51.100.10).
+- `.gitignore` ampliado (Flask, SQLite, VS Code, Windows) y con excepción `!.env.example`. `.env.example` sin credenciales: la aplicación no usa variables de entorno.
+- Inventario exacto del commit: `PUBLICACION_ARCHIVOS.txt`. El push solo se hace con autorización expresa del usuario.

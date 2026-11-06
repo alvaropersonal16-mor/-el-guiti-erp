@@ -88,9 +88,9 @@ Todas las rutas API, salvo login, exigen sesión; las escrituras exigen JSON y `
 
 `/api/state` devuelve estado operativo, `/api/history?table=N&after=ID` devuelve hasta 200 líneas de esa mesa para camarero/admin y `/api/audit?after=ID` hasta 200 eventos para admin. Reset HTTP está retirado: nunca usarlo como procedimiento de cierre o limpieza. Solo se publica el HTML conocido; código, bases, copias, licencias y documentación no se sirven por HTTP.
 
-Esquema actual **v7**. Las migraciones crean copia previa de una base existente y se aplican transaccionalmente; rechazan esquemas posteriores. Se prueban con bases temporales, no con datos del bar. Las líneas conservan recogida/anulación/versiones y referencia a visita/comanda. Un trigger impide estar recogida y anulada simultáneamente. Los eventos antiguos sin autor mantienen ese dato desconocido.
+Esquema actual **v9**. Las migraciones crean copia previa de una base existente y se aplican transaccionalmente; rechazan esquemas posteriores. Se prueban con bases temporales, no con datos del bar. Las líneas conservan recogida/anulación/versiones y referencia a visita/comanda. Un trigger impide estar recogida y anulada simultáneamente. Los eventos antiguos sin autor mantienen ese dato desconocido.
 
-La copia de migración no es un sistema de backup operativo. La herramienta de copia/restauración, destino externo, retención y simulacro siguen pendientes de T23. No hay restauración de producción implementada.
+La copia de migración no es un sistema de backup operativo. T23 incorpora `storage_backup.py` para copias verificadas y restauración solo a carpeta nueva, más una plantilla deshabilitada de tarea Windows. No se registra ni activa ninguna tarea. Diseño de red para cinco PDA y tres puestos, comandos, custodia externa, retención propuesta, procedimiento de restauración y checklist físico en `PRUEBAS_T23.md`. Destino, programación/alertas y simulacro físico siguen pendientes; no hay recuperación de producción autorizada ni reemplazo automático de la base activa.
 
 ## Verificación y límites
 

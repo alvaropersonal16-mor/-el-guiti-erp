@@ -1,0 +1,81 @@
+{
+  "name": "guiti-odoo-lab",
+  "services": {
+    "db": {
+      "profiles": ["lab"],
+      "image": "${POSTGRES_IMAGE:?Set a verified postgres:17 image with sha256 digest}",
+      "restart": "unless-stopped",
+      "environment": {
+        "POSTGRES_USER": "postgres",
+        "POSTGRES_DB": "postgres",
+        "POSTGRES_PASSWORD_FILE": "/run/secrets/pg_admin_password",
+        "POSTGRES_INITDB_ARGS": "--auth-host=scram-sha-256"
+      },
+      "secrets": ["pg_admin_password", "odoo_db_password"],
+      "volumes": [
+        "pg_data:/var/lib/postgresql/data",
+        "./init-db.sh:/docker-entrypoint-initdb.d/10-odoo.sh:ro"
+      ],
+      "networks": ["database"],
+      "healthcheck": {
+        "test": ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d guiti_spike_f1"],
+        "interval": "10s", "timeout": "5s", "retries": 12
+      },
+      "mem_limit": "1g",
+      "logging": {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}}
+    },
+    "odoo": {
+      "profiles": ["lab"],
+      "image": "${ODOO_IMAGE:?Set a verified odoo:19.0 image with sha256 digest}",
+      "restart": "unless-stopped",
+      "entrypoint": ["python3", "/opt/lab/launch-odoo.py"],
+      "depends_on": {"db": {"condition": "service_healthy"}},
+      "secrets": ["odoo_db_password", "odoo_master_password"],
+      "volumes": [
+        "odoo_data:/var/lib/odoo",
+        "./odoo.conf.template:/opt/lab/odoo.conf.template:ro",
+        "./launch-odoo.py:/opt/lab/launch-odoo.py:ro",
+        "./addons-spike:/mnt/extra-addons:ro"
+      ],
+      "tmpfs": ["/tmp", "/run/odoo:mode=1777"],
+      "read_only": true,
+      "cap_drop": ["ALL"],
+      "security_opt": ["no-new-privileges:true"],
+      "networks": ["database", "application"],
+      "mem_limit": "2g",
+      "logging": {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}}
+    },
+    "https": {
+      "profiles": ["lab"],
+      "image": "${NGINX_IMAGE:?Set a verified nginx image with sha256 digest}",
+      "restart": "unless-stopped",
+      "entrypoint": ["nginx"],
+      "command": ["-g", "daemon off;"],
+      "depends_on": ["odoo"],
+      "ports": ["443:8443"],
+      "volumes": [
+        "./nginx.conf:/etc/nginx/nginx.conf:ro",
+        "${LAB_TLS_DIR:?External TLS directory required}:/etc/lab-tls:ro"
+      ],
+      "tmpfs": ["/tmp"],
+      "read_only": true,
+      "cap_drop": ["ALL"],
+      "cap_add": ["SETUID", "SETGID", "CHOWN"],
+      "security_opt": ["no-new-privileges:true"],
+      "networks": ["application", "edge"],
+      "mem_limit": "128m",
+      "logging": {"driver": "json-file", "options": {"max-size": "10m", "max-file": "3"}}
+    }
+  },
+  "networks": {
+    "database": {"internal": true},
+    "application": {"internal": true},
+    "edge": {}
+  },
+  "volumes": {"pg_data": {}, "odoo_data": {}},
+  "secrets": {
+    "pg_admin_password": {"file": "${LAB_SECRETS_DIR:?External secrets directory required}/pg_admin_password"},
+    "odoo_db_password": {"file": "${LAB_SECRETS_DIR:?External secrets directory required}/odoo_db_password"},
+    "odoo_master_password": {"file": "${LAB_SECRETS_DIR:?External secrets directory required}/odoo_master_password"}
+  }
+}

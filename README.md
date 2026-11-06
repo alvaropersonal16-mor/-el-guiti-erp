@@ -1,24 +1,22 @@
 # El Guiti
 
-Aplicación local de comandas con PDA, cocina general, montaditos y barra. Servidor Python con Flask/Waitress y SQLite; interfaz HTML/CSS/JavaScript. Incluye carta con IDs estables, visitas de mesa, recogidas por línea, pausa/activación de montaditos, notas, anulaciones autorizadas, auditoría e idempotencia.
+Aplicación local de comandas y gestión para El Guiti: PDA/comandero, TPV de barra, cocina general, montaditos, dos tablets de barra (bebidas y tapas) y ERP. Servidor Python con Flask/Waitress y SQLite; interfaces HTML/CSS/JavaScript sin dependencias de frontend.
 
-Es un proyecto en desarrollo. **No está autorizado para servicio real**, no se conecta con Ágora y no incluye cobro ni facturación operativos. `PLAN.md` y `REGLAS.md` son las referencias de alcance y comportamiento; algunos informes conservan estados históricos anteriores.
+Es un proyecto en desarrollo. **No está autorizado para servicio real**, no se conecta con Ágora ni Odoo y **los cobros e impresiones son simulados**: la pre-cuenta no es una factura y no hay cumplimiento Verifactu. `PLAN.md`, `REGLAS.md`, `ERP_CONTRATOS.md` y `ERP_PROGRESS.md` son las referencias de alcance y comportamiento; algunos informes conservan estados históricos anteriores.
 
 ## Instalar desde cero en otro Windows
 
-Necesitas Git y Python **3.10 o posterior**, con pip/venv/sqlite3. Se ha probado esta copia con Python **3.13.0** y SQLite **3.45.3**. No necesitas Odoo, PostgreSQL, Laragon, Docker ni una base de datos del restaurante.
+Necesitas **Git** y **Python 3.10 o posterior** (probado con Python 3.13.0 y SQLite 3.45.3). Opcional: **Node.js** (probado con 24.21.0) para las pruebas de navegador. No necesitas Odoo, PostgreSQL, Laragon, Docker ni ninguna base de datos del restaurante.
 
-1. Instala Git y Python para tu usuario. Si el instalador de Python lo permite, habilita el lanzador `py`. Abre una PowerShell nueva.
-2. Tras crear y publicar el repositorio privado en la cuenta confirmada `alvaropersonal16-mor`, clónalo:
+1. Instala Git y Python para tu usuario (habilita el lanzador `py` si el instalador lo ofrece). Abre una PowerShell nueva.
+2. Clona el repositorio privado (GitHub te pedirá iniciar sesión con tu cuenta; no escribas tokens en la URL ni en archivos del proyecto):
 
    ```powershell
-   git clone https://github.com/alvaropersonal16-mor/el.guiti.pda.git
-   cd el.guiti.pda
+   git clone https://github.com/alvaropersonal16-mor/el-guiti-erp.git
+   cd el-guiti-erp
    ```
 
-   GitHub pedirá autenticar tu cuenta para acceder al repositorio privado; no escribas tokens dentro de la URL, código o archivos del proyecto.
-
-3. Crea un entorno propio en ese PC e instala las dependencias fijadas:
+3. Crea un entorno propio en ese PC e instala las dependencias fijadas en `requirements.txt`:
 
    ```powershell
    py -3.13 -m venv .venv
@@ -26,85 +24,74 @@ Necesitas Git y Python **3.10 o posterior**, con pip/venv/sqlite3. Se ha probado
    .\.venv\Scripts\python.exe -m pip check
    ```
 
-   Si tienes otra versión compatible, cambia `-3.13` por la instalada. Si no tienes `py`, usa la ruta de `python.exe` seguida de `-m venv .venv`. No copies `.venv` desde el otro PC: se recrea localmente. La instalación de paquetes necesita una conexión permitida; este README no implica que se haya descargado nada durante la preparación de GitHub.
+   Si tienes otra versión compatible, cambia `-3.13`. No copies `.venv` desde otro PC: se recrea localmente.
 
-4. Comprueba el entorno con el instalador del proyecto:
+4. (Opcional) Comprueba el entorno con el instalador offline del proyecto:
 
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\instalar.ps1
    ```
 
-   Este script es **offline** (`pip --no-index`): comprueba los paquetes ya instalados. En un PC sin Internet puedes proporcionar una carpeta con paquetes aprobados mediante `-PaquetesLocal C:\ruta\paquetes`. Los paquetes deben corresponder a la versión de Python y arquitectura del PC destino. `Bypass` afecta solo a ese proceso, sin cambiar la política permanente de Windows.
+5. Configuración: la aplicación **no necesita `.env`**. `.env.example` solo documenta variables opcionales de las herramientas de prueba; si las quieres, defínelas en tu PowerShell. Nunca subas un `.env` real (está excluido en `.gitignore`).
 
-## Prueba visual sin login
+## Demo completa (ERP, TPV, PDA, cocina y tablets)
 
 ```powershell
-.\.venv\Scripts\python.exe .\run_demo.py --demo-local --port 8876
+.\.venv\Scripts\python.exe -B .\run_erp_demo.py --port 8876
 ```
 
-Abre desde **ese mismo PC**:
+Crea una base **temporal** con carta real, precios ficticios y 34 mesas iniciales (Salón pequeño P1–P7, Salón grande G1–G18, Terraza T1–T9). La consola imprime las URL; ábrelas en el mismo PC, cada una en su pestaña o ventana:
 
-| Vista | Dirección |
+| Interfaz | Dirección |
 | --- | --- |
-| PDA | http://127.0.0.1:8876/?view=pda |
+| Comandero (PDA) | http://127.0.0.1:8876/pda |
+| TPV de barra | http://127.0.0.1:8876/tpv |
 | Cocina general | http://127.0.0.1:8876/?view=cocina |
 | Montaditos | http://127.0.0.1:8876/?view=montaditos |
-| Barra | http://127.0.0.1:8876/?view=barra |
+| Tablet barra · bebidas | http://127.0.0.1:8876/kds/bebidas |
+| Tablet barra · tapas | http://127.0.0.1:8876/kds/tapas |
+| Barra clásica (todo) | http://127.0.0.1:8876/?view=barra |
+| PDA clásica | http://127.0.0.1:8876/?view=pda |
+| ERP y panel | http://127.0.0.1:8876/erp |
 
-El indicador DEMO LOCAL identifica el modo. Las acciones quedan auditadas como usuario ficticio `DEMO`. Solo funciona en localhost, se activa explícitamente y conserva CSRF, versiones y reglas de negocio. No publicarlo mediante proxy o túnel. La sesión interna dura ocho horas; para seguir probando, reinicia una demo nueva.
+Solo escucha en `127.0.0.1` y usa el usuario ficticio `DEMO`. Al detenerla con Ctrl+C la base temporal se elimina; con `--keep` se conserva y la consola indica el `--resume` para reabrirla. Si el puerto está ocupado (WinError 10048), usa otro (`--port 8877`). Más detalle: `ERP_SIMULACION.md`.
 
-Cada arranque crea SQLite nuevo en una carpeta temporal; no usa `guiti.db`. Detén con Ctrl+C/Ctrl+Break: una salida normal elimina la carpeta temporal. La demo **no sirve como almacenamiento persistente ni copia de seguridad**. No ejecutes dos servidores en el mismo puerto: si aparece WinError 10048, detén tu demo anterior o elige `--port 8877`; no cierres procesos ajenos.
+## Demo de comandas sin ERP
 
-## Prueba con usuarios y permisos
-
-Detén la demo visual y arranca sin `--demo-local`:
+La aplicación de comandas clásica (sin TPV/ERP) sigue disponible:
 
 ```powershell
-.\.venv\Scripts\python.exe .\run_demo.py --port 8876
+.\.venv\Scripts\python.exe .\run_demo.py --demo-local --port 8876     # sin login
+.\.venv\Scripts\python.exe .\run_demo.py --port 8876                  # con usuarios
 ```
 
-El login está activado por defecto. La consola imprime la ruta temporal de `accesos-demo.json`; ábrelo localmente para consultar las claves aleatorias de esa ejecución:
-
-- `admin`: todas las vistas.
-- `camarero1` a `camarero5`: PDA.
-- `cocina`, `montaditos`, `barra`: cada puesto de preparación.
-
-Las contraseñas cambian en cada arranque y no se incluyen en Git. No son usuarios reales del restaurante. Consulta `INSTALACION.md` para administración local de usuarios y límites de despliegue. No ejecutes `server.py` directamente como prueba: su base predeterminada es `guiti.db`.
+Sin `--demo-local` el login está activado; la consola imprime la ruta temporal de `accesos-demo.json` con claves aleatorias de esa ejecución (`admin`, `camarero1`–`camarero5`, `cocina`, `montaditos`, `barra`). No ejecutes `server.py` directamente como prueba: su base predeterminada es `guiti.db`. Administración de usuarios y límites de despliegue: `INSTALACION.md`.
 
 ## Pruebas
 
-Desde la raíz, siempre con bases temporales:
+Desde la raíz, siempre con bases temporales y datos ficticios:
 
 ```powershell
-.\.venv\Scripts\python.exe -W error::ResourceWarning -m unittest discover -s tests -v
-.\.venv\Scripts\python.exe -O -W error::ResourceWarning -m unittest discover -s tests -p test_validation.py -v
-.\.venv\Scripts\python.exe -W error::ResourceWarning -m unittest discover -s spike_tpv01 -p test_p2.py -v
+.\.venv\Scripts\python.exe -B -W error::ResourceWarning -m unittest discover -s tests -p "test_*.py"
+.\.venv\Scripts\python.exe -W error::ResourceWarning -m unittest discover -s spike_tpv01 -p test_p2.py
 ```
 
-Opcionalmente, con Node.js (probado aquí con 24.21.0), pruebas de lógica cliente con DOM/red simulados:
-
-```powershell
-node tests/client_t16_t20.js
-node tests/client_pda_cart.js
-```
-
-Para las pruebas completas de navegador necesitas además Playwright y un Chromium compatible instalado o Microsoft Edge. Con una conexión permitida puedes instalar el paquete localmente:
+Pruebas de navegador (opcionales): necesitan Node.js, el paquete Playwright y un Chromium instalado o Microsoft Edge. Con una conexión permitida:
 
 ```powershell
 npm install --no-save --package-lock=false playwright
-node tests/run_browser.js
+node tests/run_browser.js            # todas
+node tests/run_browser.js tpv        # solo las que contienen "tpv"
 ```
 
-El runner busca Playwright en `node_modules`, en la caché de npm o en `PLAYWRIGHT_DIR` (carpeta que contiene el paquete `playwright`). Utiliza un Chromium ya instalado o Edge; no instala el navegador automáticamente. Crea una demo temporal por caso y detiene solo sus procesos al finalizar. `node_modules` no se publica. Las versiones de Python están fijadas en requirements.txt; la herramienta opcional Playwright no tiene un lockfile en este proyecto, por lo que su reproducción con otra versión requiere repetir los tests.
-
-Resultados ejecutados para preparar esta copia: `PREPARACION_GITHUB.md`. Los logs y capturas permanecen locales y se excluyen de Git. La prueba en el PC de casa sigue pendiente; no se declara validada una instalación limpia en otro equipo.
-
-## Prototipo TPV/Odoo
-
-Se conservan `PLAN_TPV.md`, `TPV_01_ODOO.md` y `spike_tpv01/p2_model.py` con sus pruebas. El spike es un modelo desechable SQLite con datos ficticios, receptor Odoo simulado y reglas fiscales de prueba: **no es una integración Odoo ni un sistema de cobro real**. No requiere instalar Odoo ni PostgreSQL. Sus resultados no validan cumplimiento fiscal ni producción; las afirmaciones legales/de terceros de los documentos son históricas y deben revisarse antes de tomar decisiones operativas.
+El runner busca Playwright en `node_modules`, en la caché de npm o en `PLAYWRIGHT_DIR`, y no descarga navegadores. `SHOT_DIR` (opcional) guarda capturas de algunas pruebas. `node_modules` no se publica.
 
 ## Qué contiene Git y qué se queda en cada PC
 
-Se publican código, pruebas, documentación, planes, licencias de dependencias y un benchmark sintético. `.gitignore` excluye bases/diarios SQLite, copias, `.env`, accesos, claves, entornos, dependencias instaladas, cachés, logs, capturas e instalaciones Odoo/PostgreSQL. Excluir no borra los archivos locales.
+Se publican código, pruebas, documentación, planes, licencias de dependencias (`LICENSES/`) y un benchmark sintético. `.gitignore` excluye bases y diarios SQLite, copias, `.env`, accesos, claves, entornos, dependencias instaladas, cachés, logs, capturas e instalaciones Odoo/PostgreSQL. Excluir no borra los archivos locales.
 
-No uses Git para trasladar datos del restaurante. Las pruebas contienen credenciales **ficticias** de fixtures que solo crean usuarios en bases temporales; nunca se deben reutilizar como credenciales reales. Las licencias de terceros están en `LICENSES/`. Las comprobaciones físicas, backups/restauración operativos, despliegue y piloto conservan los pendientes de `PLAN.md`.
+No uses Git para trasladar datos del restaurante. Las pruebas contienen credenciales **ficticias** que solo crean usuarios en bases temporales; nunca se deben reutilizar como credenciales reales. Las comprobaciones físicas (móviles, tablets, wifi, impresoras), backups operativos, despliegue y piloto siguen pendientes según `PLAN.md` y `ERP_PROGRESS.md`.
+
+## Prototipos TPV/Odoo
+
+`PLAN_TPV.md`, `TPV_01_ODOO.md`, `spike_tpv01/`, `spike_odoo/` e `infra/` son experimentos y preparación documental con datos ficticios: **no son una integración Odoo ni un sistema de cobro real** y no requieren instalar Odoo ni PostgreSQL. Las afirmaciones legales o de terceros de esos documentos son históricas y deben revisarse antes de tomar decisiones operativas.
