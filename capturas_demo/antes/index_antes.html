@@ -1,0 +1,68 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>El Guiti · Capturas de la demo</title>
+<style>body{font:16px/1.45 system-ui,sans-serif;margin:0;background:#f4f5f0;color:#1c3029}header{background:#183a30;color:#fff;padding:22px 5vw}
+main{padding:10px 5vw 60px;max-width:1500px;margin:auto}h1{margin:0}h2{margin:34px 0 8px;border-bottom:2px solid #cfd8cc;padding-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:18px}figure{margin:0;background:#fff;border-radius:12px;padding:10px;box-shadow:0 1px 4px #0002}
+figure img{width:100%;border-radius:8px;border:1px solid #dfe6dc;display:block}figcaption{margin-top:8px;font-size:14px}figcaption small{color:#627469}
+table{border-collapse:collapse;width:100%;background:#fff}td,th{border:1px solid #dfe6dc;padding:8px 10px;vertical-align:top;text-align:left;font-size:14px}
+.Alto{background:#fbe0dc}.Medio{background:#fff0d1}.Bajo{background:#eef4f8}.Info{background:#eef2ec}code{background:#e8eee6;padding:1px 5px;border-radius:4px}a{color:#1f6b4f}
+.grid.desk{grid-template-columns:repeat(auto-fill,minmax(520px,1fr))}</style></head><body>
+<header><h1>El Guiti · capturas de la demo local</h1><p>Generadas el 09/11/2026 12:36 · datos ficticios · simulación (sin cobros, mensajes ni impresoras reales)</p></header><main>
+<h2>Dónde entrar (demo en <code>http://127.0.0.1:8876</code>)</h2>
+<table><tr><th>Quiero…</th><th>Entra en</th></tr>
+<tr><td>Crear un pedido para llevar</td><td><b>ERP</b> <a href="http://127.0.0.1:8876/erp">/erp</a> → <i>Para llevar</i> → «+ Nuevo pedido para llevar" · <b>PDA</b> <a href="http://127.0.0.1:8876/pda">/pda</a> → pestaña Mesas → botón «🥡 Llevar» → «＋ Nuevo» · <b>TPV</b> <a href="http://127.0.0.1:8876/tpv">/tpv</a> → «🥡 Para llevar» (columna derecha, o en el diálogo de mesas)</td></tr>
+<tr><td>Cobrar y entregar un pedido listo</td><td>En esas mismas pantallas, tarjeta <b>LL-0003 Marta Lista</b> → «Cobrar y entregar» (solo aparece cuando está «Listo»)</td></tr>
+<tr><td>Gestionar una reserva</td><td><b>ERP</b> → <i>Reservas</i>: pestañas Día / Semana / Próximas / Por confirmar; botones Confirmar, Presentada, No presentada, Cancelar, Editar, Historial, «Simular respuesta» y «+ Nueva reserva». «Franjas y capacidad» al final</td></tr>
+<tr><td>Consultar la agenda de clientes</td><td><b>ERP</b> → <i>Clientes</i> → escribir «ficticia» (o parte de un nombre/teléfono) → «Abrir ficha»</td></tr>
+<tr><td>Ver precios e IVA sin verificar</td><td><b>ERP</b> → <i>IVA y precios</i> (resumen, CSV para la gestoría) y <i>Carta</i> (cada producto lleva «IVA sin verificar · precio simulado»)</td></tr>
+<tr><td>Cocina, montaditos y barra</td><td><a href="http://127.0.0.1:8876/?view=cocina">cocina</a> · <a href="http://127.0.0.1:8876/?view=montaditos">montaditos</a> · <a href="http://127.0.0.1:8876/?view=barra">barra</a> · <a href="http://127.0.0.1:8876/kds/bebidas">tablet bebidas</a> · <a href="http://127.0.0.1:8876/kds/tapas">tablet tapas</a></td></tr></table>
+<h2>Datos de ejemplo preparados</h2><ul>
+<li><b>LL-0001 Ana Programada</b>: pedido para llevar <i>programado</i> (recogida en 3 h, se activa 15 min antes).</li>
+<li><b>LL-0002 Luis Aviso</b>: <i>activado con aviso</i> (recogida en 8 min) con línea de cocina, montaditos y barra.</li>
+<li><b>LL-0003 Marta Lista</b>: <i>listo para recoger</i> y pendiente de cobro.</li>
+<li>Reserva <b>pendiente</b> (Laura Pérez, viernes 20:30, 4 personas) y <b>confirmada</b> (María Gil, sábado 13:00, 6 personas); otra del sábado 20:30 (Familia Soto).</li>
+<li>Agenda: María Gil, Carlos Ruiz y Laura Pérez (todos «ficticios»).</li><li>Mesa G3 con una comanda abierta.</li></ul>
+<h2>Problemas visuales encontrados (documentados, sin modificar nada)</h2>
+<table><tr><th>Gravedad</th><th>Problema</th><th>Detalle</th><th>Capturas</th></tr>
+<tr class="Alto"><td><b>Alto</b></td><td>El aviso de «pedido activado» tapa la parte superior de las pantallas y bloquea los clics de lo que queda debajo</td><td>Es un banner fijo arriba. En móvil (390×844) ocupa ~35 % de la pantalla y oculta la cabecera de la PDA, el menú superior del ERP y los accesos; en el TPV tapa la cabecera y parte de los productos; en cocina/barra tapa el título. Playwright no pudo hacer clic en el menú del ERP mientras el aviso estaba visible. Se quita pulsando «Entendido» (ese puesto).</td><td>m01–m12, d01–d13</td></tr>
+<tr class="Medio"><td><b>Medio</b></td><td>ERP › IVA y precios en móvil: el texto de la etiqueta del CSV no se parte y se sale de la pantalla</td><td>La etiqueta «Importar CSV verificado (id;nombre;pvp_eur;…)» es una cadena larga sin espacios, se corta por la derecha y ensancha el diseño: el botón «Entendido» del aviso también queda cortado en esa pantalla. El comprobador de desbordamiento no lo detecta porque la página oculta el desplazamiento horizontal.</td><td>m06</td></tr>
+<tr class="Bajo"><td><b>Bajo</b></td><td>ERP › Carta en móvil: los filtros «Buscar» y «Categoría» quedan recortados por el botón «+ Nuevo producto»</td><td>Parece anterior a esta ampliación (la fila de filtros no se reorganiza a 390 px).</td><td>m07</td></tr>
+<tr class="Bajo"><td><b>Bajo</b></td><td>Reservas: la fecha se muestra como «11-13» (mes-día) sin año ni día de la semana</td><td>En «Próximas» no se distingue un viernes de un sábado de un vistazo. La vista Día/Semana sí muestra las franjas con su ocupación.</td><td>m03, d06</td></tr>
+<tr class="Bajo"><td><b>Bajo</b></td><td>Tablet de bebidas: el título «🥡 PEDIDO PARA LLEVAR · nombre · hora · código ⚠» ocupa 5 líneas</td><td>Se lee muy bien pero la tarjeta crece mucho frente a las de mesa.</td><td>d12, d13</td></tr>
+<tr class="Info"><td><b>Info</b></td><td>Un recurso devuelve 404 al abrir el ERP</td><td>Es /favicon.ico (el servidor no lo publica). No afecta al uso.</td><td>—</td></tr>
+<tr class="Info"><td><b>Info</b></td><td>Captura de TPV con mesa: la primera captura automática no seleccionó la mesa (G3 está en «Salón grande»)</td><td>Error del guion de capturas, no del TPV; d02 se volvió a capturar con la mesa G3 y su comanda.</td><td>d02</td></tr>
+</table>
+<h2>ERP en móvil (390×844)</h2><div class="grid">
+<figure><a href="m01_erp_panel.png"><img src="m01_erp_panel.png" loading="lazy" alt="ERP · Panel general"></a><figcaption><b>ERP · Panel general</b><br><small>m01_erp_panel.png · 390×844</small></figcaption></figure>
+<figure><a href="m02_erp_para_llevar.png"><img src="m02_erp_para_llevar.png" loading="lazy" alt="ERP · Para llevar (programado, activado con aviso, listo para cobrar)"></a><figcaption><b>ERP · Para llevar (programado, activado con aviso, listo para cobrar)</b><br><small>m02_erp_para_llevar.png · 390×844</small></figcaption></figure>
+<figure><a href="m03_erp_reservas.png"><img src="m03_erp_reservas.png" loading="lazy" alt="ERP · Reservas (próximas)"></a><figcaption><b>ERP · Reservas (próximas)</b><br><small>m03_erp_reservas.png · 390×844</small></figcaption></figure>
+<figure><a href="m04_erp_clientes.png"><img src="m04_erp_clientes.png" loading="lazy" alt="ERP · Clientes"></a><figcaption><b>ERP · Clientes</b><br><small>m04_erp_clientes.png · 390×844</small></figcaption></figure>
+<figure><a href="m05_erp_mensajes.png"><img src="m05_erp_mensajes.png" loading="lazy" alt="ERP · Mensajes y cola de impresión"></a><figcaption><b>ERP · Mensajes y cola de impresión</b><br><small>m05_erp_mensajes.png · 390×844</small></figcaption></figure>
+<figure><a href="m06_erp_iva.png"><img src="m06_erp_iva.png" loading="lazy" alt="ERP · IVA y precios (simulados / sin verificar)"></a><figcaption><b>ERP · IVA y precios (simulados / sin verificar)</b><br><small>m06_erp_iva.png · 390×844</small></figcaption></figure>
+<figure><a href="m07_erp_carta.png"><img src="m07_erp_carta.png" loading="lazy" alt="ERP · Carta"></a><figcaption><b>ERP · Carta</b><br><small>m07_erp_carta.png · 390×844</small></figcaption></figure>
+<figure><a href="m08_erp_nuevo_pedido_llevar.png"><img src="m08_erp_nuevo_pedido_llevar.png" loading="lazy" alt="ERP · Formulario de nuevo pedido para llevar"></a><figcaption><b>ERP · Formulario de nuevo pedido para llevar</b><br><small>m08_erp_nuevo_pedido_llevar.png · 390×844</small></figcaption></figure>
+<figure><a href="m09_erp_nueva_reserva.png"><img src="m09_erp_nueva_reserva.png" loading="lazy" alt="ERP · Formulario de nueva reserva"></a><figcaption><b>ERP · Formulario de nueva reserva</b><br><small>m09_erp_nueva_reserva.png · 390×844</small></figcaption></figure>
+</div>
+<h2>PDA móvil (390×844)</h2><div class="grid">
+<figure><a href="m10_pda_mesas.png"><img src="m10_pda_mesas.png" loading="lazy" alt="PDA · Mesas (con aviso de pedido activado)"></a><figcaption><b>PDA · Mesas (con aviso de pedido activado)</b><br><small>m10_pda_mesas.png · 390×844</small></figcaption></figure>
+<figure><a href="m11_pda_para_llevar.png"><img src="m11_pda_para_llevar.png" loading="lazy" alt="PDA · Pedidos para llevar"></a><figcaption><b>PDA · Pedidos para llevar</b><br><small>m11_pda_para_llevar.png · 390×844</small></figcaption></figure>
+<figure><a href="m12_pda_nuevo_pedido.png"><img src="m12_pda_nuevo_pedido.png" loading="lazy" alt="PDA · Nuevo pedido para llevar"></a><figcaption><b>PDA · Nuevo pedido para llevar</b><br><small>m12_pda_nuevo_pedido.png · 390×844</small></figcaption></figure>
+</div>
+<h2>TPV y ERP en escritorio (1280×800)</h2><div class="grid desk">
+<figure><a href="d01_tpv_mesas.png"><img src="d01_tpv_mesas.png" loading="lazy" alt="TPV · Selección de mesa"></a><figcaption><b>TPV · Selección de mesa</b><br><small>d01_tpv_mesas.png · 1280×800</small></figcaption></figure>
+<figure><a href="d02_tpv_ticket.png"><img src="d02_tpv_ticket.png" loading="lazy" alt="TPV · Ticket a la izquierda, familias y productos al centro, acciones a la derecha"></a><figcaption><b>TPV · Ticket a la izquierda, familias y productos al centro, acciones a la derecha</b><br><small>d02_tpv_ticket.png · 1280×800</small></figcaption></figure>
+<figure><a href="d03_tpv_para_llevar.png"><img src="d03_tpv_para_llevar.png" loading="lazy" alt="TPV · Pedidos para llevar (cobrar y entregar solo en listo)"></a><figcaption><b>TPV · Pedidos para llevar (cobrar y entregar solo en listo)</b><br><small>d03_tpv_para_llevar.png · 1280×800</small></figcaption></figure>
+<figure><a href="d04_erp_panel.png"><img src="d04_erp_panel.png" loading="lazy" alt="ERP · Panel general"></a><figcaption><b>ERP · Panel general</b><br><small>d04_erp_panel.png · 1280×800</small></figcaption></figure>
+<figure><a href="d05_erp_para_llevar.png"><img src="d05_erp_para_llevar.png" loading="lazy" alt="ERP · Para llevar"></a><figcaption><b>ERP · Para llevar</b><br><small>d05_erp_para_llevar.png · 1280×800</small></figcaption></figure>
+<figure><a href="d06_erp_reservas.png"><img src="d06_erp_reservas.png" loading="lazy" alt="ERP · Reservas"></a><figcaption><b>ERP · Reservas</b><br><small>d06_erp_reservas.png · 1280×800</small></figcaption></figure>
+<figure><a href="d07_erp_iva.png"><img src="d07_erp_iva.png" loading="lazy" alt="ERP · IVA y precios"></a><figcaption><b>ERP · IVA y precios</b><br><small>d07_erp_iva.png · 1280×800</small></figcaption></figure>
+<figure><a href="d08_erp_carta.png"><img src="d08_erp_carta.png" loading="lazy" alt="ERP · Carta con estado fiscal"></a><figcaption><b>ERP · Carta con estado fiscal</b><br><small>d08_erp_carta.png · 1280×800</small></figcaption></figure>
+</div>
+<h2>Pantallas de preparación (1280×800)</h2><div class="grid desk">
+<figure><a href="d09_cocina.png"><img src="d09_cocina.png" loading="lazy" alt="Cocina general (aviso «pedido para llevar» si aplica)"></a><figcaption><b>Cocina general (aviso «pedido para llevar» si aplica)</b><br><small>d09_cocina.png · 1280×800</small></figcaption></figure>
+<figure><a href="d10_montaditos.png"><img src="d10_montaditos.png" loading="lazy" alt="Montaditos (aviso «pedido para llevar» si aplica)"></a><figcaption><b>Montaditos (aviso «pedido para llevar» si aplica)</b><br><small>d10_montaditos.png · 1280×800</small></figcaption></figure>
+<figure><a href="d11_barra.png"><img src="d11_barra.png" loading="lazy" alt="Barra (clásica) (aviso «pedido para llevar» si aplica)"></a><figcaption><b>Barra (clásica) (aviso «pedido para llevar» si aplica)</b><br><small>d11_barra.png · 1280×800</small></figcaption></figure>
+<figure><a href="d12_tablet_bebidas.png"><img src="d12_tablet_bebidas.png" loading="lazy" alt="Tablet barra · bebidas (aviso «pedido para llevar» si aplica)"></a><figcaption><b>Tablet barra · bebidas (aviso «pedido para llevar» si aplica)</b><br><small>d12_tablet_bebidas.png · 1280×800</small></figcaption></figure>
+<figure><a href="d13_tablet_tapas.png"><img src="d13_tablet_tapas.png" loading="lazy" alt="Tablet barra · tapas (aviso «pedido para llevar» si aplica)"></a><figcaption><b>Tablet barra · tapas (aviso «pedido para llevar» si aplica)</b><br><small>d13_tablet_tapas.png · 1280×800</small></figcaption></figure>
+</div>
+</main></body></html>

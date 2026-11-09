@@ -1,0 +1,182 @@
+{
+ "shots": [
+  {
+   "file": "m01_erp_panel.png",
+   "title": "ERP · Panel general",
+   "group": "ERP en móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m02_erp_para_llevar.png",
+   "title": "ERP · Para llevar (programado, activado con aviso, listo para cobrar)",
+   "group": "ERP en móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m03_erp_reservas.png",
+   "title": "ERP · Reservas (próximas)",
+   "group": "ERP en móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m04_erp_clientes.png",
+   "title": "ERP · Clientes",
+   "group": "ERP en móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m05_erp_mensajes.png",
+   "title": "ERP · Mensajes y cola de impresión",
+   "group": "ERP en móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m06_erp_iva.png",
+   "title": "ERP · IVA y precios (simulados / sin verificar)",
+   "group": "ERP en móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m07_erp_carta.png",
+   "title": "ERP · Carta",
+   "group": "ERP en móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m08_erp_nuevo_pedido_llevar.png",
+   "title": "ERP · Formulario de nuevo pedido para llevar",
+   "group": "ERP en móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m09_erp_nueva_reserva.png",
+   "title": "ERP · Formulario de nueva reserva",
+   "group": "ERP en móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m10_pda_mesas.png",
+   "title": "PDA · Mesas (con aviso de pedido activado)",
+   "group": "PDA móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m11_pda_para_llevar.png",
+   "title": "PDA · Pedidos para llevar",
+   "group": "PDA móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "m12_pda_nuevo_pedido.png",
+   "title": "PDA · Nuevo pedido para llevar",
+   "group": "PDA móvil (390×844)",
+   "notes": "",
+   "size": "390×844"
+  },
+  {
+   "file": "d01_tpv_mesas.png",
+   "title": "TPV · Selección de mesa",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d02_tpv_ticket.png",
+   "title": "TPV · Ticket a la izquierda, familias y productos al centro, acciones a la derecha",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d03_tpv_para_llevar.png",
+   "title": "TPV · Pedidos para llevar (cobrar y entregar solo en listo)",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d04_erp_panel.png",
+   "title": "ERP · Panel general",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d05_erp_para_llevar.png",
+   "title": "ERP · Para llevar",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d06_erp_reservas.png",
+   "title": "ERP · Reservas",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d07_erp_iva.png",
+   "title": "ERP · IVA y precios",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d08_erp_carta.png",
+   "title": "ERP · Carta con estado fiscal",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d09_cocina.png",
+   "title": "Cocina general (aviso «pedido para llevar» si aplica)",
+   "group": "Pantallas de preparación (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d10_montaditos.png",
+   "title": "Montaditos (aviso «pedido para llevar» si aplica)",
+   "group": "Pantallas de preparación (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d11_barra.png",
+   "title": "Barra (clásica) (aviso «pedido para llevar» si aplica)",
+   "group": "Pantallas de preparación (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d12_tablet_bebidas.png",
+   "title": "Tablet barra · bebidas (aviso «pedido para llevar» si aplica)",
+   "group": "Pantallas de preparación (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  },
+  {
+   "file": "d13_tablet_tapas.png",
+   "title": "Tablet barra · tapas (aviso «pedido para llevar» si aplica)",
+   "group": "Pantallas de preparación (1280×800)",
+   "notes": "",
+   "size": "1280×800"
+  }
+ ],
+ "problems": [
+  "ERP móvil: consola Failed to load resource: the server responded with a status of 404 (NOT FOUND)"
+ ]
+}

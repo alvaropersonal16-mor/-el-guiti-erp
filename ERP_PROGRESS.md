@@ -264,3 +264,107 @@ por decisión explícita del usuario.
 
 Mantener la demo y atender observaciones. Después del MVP quedan carta editable,
 caja completa, reservas, personal, inventario, proveedores y facturación fiscal.
+
+## Ampliación integral (2026-11-09)
+
+Migraciones ERP 17–20 (aditivas, con guardas de «ya aplicada»). Detalle en `IVA_Y_PRECIOS.md`, `PEDIDOS_PARA_LLEVAR.md`, `IMPRESION_BARRA.md`, `RESERVAS_Y_AGENDA.md`, `RECORDATORIOS_RESERVAS.md` y `ACCESO_MOVIL_Y_REMOTO.md`.
+
+| Módulo | Estado | Dónde |
+| --- | --- | --- |
+| PDA / TPV | Ya existían (comandero, TPV de 3 zonas, KDS). Añadidos: botón *Para llevar*, número de mesa elegible al crear mesa, etiqueta «PEDIDO PARA LLEVAR» en KDS y pantallas clásicas | `pos_ui/takeaway.js`, `pda.js`, `tpv.js`, `kds.js`, `index.html` |
+| Mesas dinámicas | Ya hechas (34 iniciales, alta/retirada/plano). Añadido: lista de números libres y elección de número; 9000–9999 reservado a pedidos para llevar | `erp_tables.py` |
+| Carta, precios, IVA | Tipos propuestos (pendientes de validar), IVA para llevar, base/cuota, historial de cambios, importación CSV verificada, resumen de IVA. **Precios reales NO cargados** | `erp_vat.py` |
+| Pedidos para llevar | Programación en servidor a 15 min, aviso si es inmediato, reparto por puestos, modificar/cancelar con permisos, no recogido, **cobro solo al recoger** | `erp_takeaway.py`, `erp_jobs.py`, `transport.py` |
+| Impresión de barra | 2 impresoras virtuales (inactivas), ticket con mesa grande / pedido para llevar, cola persistente, reintentos seguros, estado incierto, reimpresión controlada | `erp_printq.py`, `printing.py` |
+| Reservas | Franjas V 20:30, S 13:00 y 20:30 (cap. 10 configurable), estados, historial, día/semana/próximas/por confirmar | `erp_crm.py` |
+| Recordatorios | Bandeja persistente, sin duplicados, consentimiento, simulador; **sin proveedor real** | `erp_crm.py` |
+| Agenda de clientes | Búsqueda, sin duplicados, visitas/ausencias derivadas, consentimientos, anonimización, retención | `erp_crm.py` |
+| ERP móvil | Páginas nuevas responsive (390 px); modo `--lan` con login y redes privadas; diseño VPN documentado | `erp_ui/erp_ops.*`, `security.py`, `run_erp_demo.py` |
+
+### Pruebas (2026-11-09)
+
+- Python: **257 pruebas OK** (180 previas + 77 nuevas), `-W error::ResourceWarning`. Nuevas: `test_takeaway` (24), `test_vat_prices` (8), `test_printq` (13), `test_crm` (24), `test_lan_security` (8).
+- Navegador (Chromium real): **22 de 22 PASS**, incluido `browser_ampliacion.js` (ERP a 390 px, PDA y TPV, pantallas de preparación, cobro en recogida).
+- Cubren: concurrencia (activaciones simultáneas, creaciones, doble cobro desde 4 dispositivos, 16 reservas a una franja de 10), mesas dinámicas, precios/IVA, activación a los 15 min con reloj simulado, reinicio del servidor, cobro solo en recogida, impresión virtual, fallos de impresora, reservas y recordatorios, permisos y seguridad, acceso móvil.
+- No probado: dispositivos físicos (Android real, impresoras, tablets), HTTPS, VPN, proveedores de mensajería.
+
+### Decisiones de negocio/legales aplicadas (revisar)
+
+1. IVA: 10 % hostelería y comida para llevar; 21 % alcohol para llevar; 10 productos con DUDA (agua, refrescos sin alcohol, cafés para llevar). Todo `pending`. Fuentes: blogs de gestorías, no AEAT.
+2. Cargos de un pedido para llevar a precio vigente al activarse, no al crear.
+3. Cobro de un pedido para llevar: único y completo en la entrega; sin pagos parciales ni mixtos.
+4. Un pedido o reserva con teléfono crea ficha de cliente (ejecución del servicio); los mensajes exigen consentimiento aparte.
+5. Teléfonos enmascarados para quien no tenga el permiso «reservas»; anonimización irreversible solo por encargado.
+6. Cancelar un pedido con producto ya preparado exige encargado y registra la merma como corrección (sin cobro).
+7. Un envío de ticket cortado tras conectar se considera **incierto** y nunca se reenvía solo.
+
+### Pendiente
+
+- Precios reales y validación fiscal de IVA (gestoría); sin eso no puede usarse en servicio real.
+- Impresoras reales (IP fijas, códigos, corte), WhatsApp/SMS (proveedor, plantilla, webhook seguro), VPN y HTTPS interno.
+- Revisión en Android real y en el TPV táctil; formación del personal.
+- Aviso de «urgente» sonoro en KDS; en las pantallas solo hay texto y ⚠.
+- Cobro mixto/parcial en recogida y fijar precio al reservar, si el negocio lo pide.
+- Verifactu / factura: fuera de alcance.
+
+## Revisión final y correcciones (2026-11-09)
+
+Migración ERP 21. Detalle en `PEDIDOS_PARA_LLEVAR.md`, `RESERVAS_Y_AGENDA.md` e `IVA_Y_PRECIOS.md`.
+
+1. **Pedidos para llevar**
+   - Precio unitario, IVA para llevar (y si estaba verificado) y suplementos se **congelan al confirmar** (`erp_takeaway_lines.frozen`). La activación y el cobro usan esos valores: cambios de carta, IVA o suplementos, o retirar el producto, entre la confirmación y la activación no alteran el pedido. Modificar los productos del pedido programado lo confirma de nuevo; mover la hora, no. Productos añadidos tras la activación, a precio vigente.
+   - Cobro único y completo solo en la recogida; activación automática y reparto por estaciones sin cambios.
+   - **Avisos de activación**: banner por puesto (cocina, montaditos, barra bebidas/tapas, PDA/TPV/ERP) con acuse guardado en servidor (`erp_takeaway_acks`) y sonido configurable (sí/no, 0–10 pitidos, silenciable por dispositivo). Se calculan desde el estado, no desde eventos; el sonido se limita por pedido y dispositivo, así que recargar o reconectar no duplica el banner ni el pitido. `pos_ui/alerts.js`.
+2. **Agenda**: un teléfono en un pedido o reserva **ya no crea ficha**. La ficha se crea solo con «Guardar en la agenda» (permiso de reservas y teléfono), al registrar el consentimiento de mensajes en una reserva, o desde Clientes; o se asocia una existente. Los datos de pedidos/reservas sin ficha se borran a los 30 días de cerrarse (ajustable; los pedidos con deuda y las reservas futuras no se tocan). Protecciones y permisos sin cambios.
+3. **IVA**: todos los tipos siguen `PROPUESTO (sin validar)` y los precios `SIMULADO`; la carta del ERP lo muestra junto a cada producto. Cada cargo guarda si su tipo estaba verificado, así que el histórico no se reescribe al verificar. Nuevo listado exportable para la gestoría: `ERP › IVA y precios › Listado para la gestoría (CSV)`. No se ha aplicado ningún cambio fiscal definitivo.
+
+### Pruebas
+
+- Python: **275 pruebas OK** (`-W error::ResourceWarning`), incluidas 18 nuevas en `tests/test_correcciones.py` (precio congelado, IVA histórico, listado gestoría, avisos y acuses, fichas y consentimiento, borrado de datos sin ficha) y `test_crm.py` actualizado a las reglas nuevas.
+- Navegador (Chromium real): **23 de 23 PASS**, incluido `browser_alertas.js` (banner por puesto, un solo pitido, sin repetición tras recargar ni reconectar, acuse por puesto, sonido desactivado).
+- No probado: sonido en altavoces reales (se cuenta el pitido en el navegador), dispositivos Android/TPV físicos.
+
+### Pendiente
+
+- Los de antes: precios reales y validación fiscal con la gestoría, impresoras reales, proveedor de mensajería, VPN/HTTPS, revisión en dispositivos físicos.
+- Probar el sonido en la tablet y en el móvil reales (los navegadores exigen un primer toque para activar el audio).
+- Decidir si las líneas de pedidos anteriores a esta versión (sin congelar) deben migrarse; no existen en datos reales.
+
+## Mejoras visuales y navegación PDA (2026-11-09)
+
+Solo interfaz: sin cambios en reglas de negocio, cobros, IVA, reservas ni preparación (el servidor no se ha tocado). Capturas antes/después en `capturas_demo/index.html`.
+
+- **PDA · pestañas Mesas | 🥡 Para llevar** dentro de la misma pantalla (`pos_ui/pda.js`, `pos_ui/takeaway.js`): lista por hora de recogida con código, hora, importe y estado; «＋ Nuevo pedido» destacado; filtros Activos / Entregados / Cancelados; detalle con modificar, añadir, cancelar, no recogido y cobrar y entregar según estado y permisos; estados con color e icono; vuelta a Mesas con un toque; el borrador de cada mesa y el del pedido en curso se conservan (también tras recargar). No se muestran los números internos 9000–9999. El TPV usa el mismo módulo en un panel superpuesto.
+- **Aviso de pedido activado** (`pos_ui/alerts.js`): de banner flotante a franja compacta en el flujo de la página (48–56 px), con 🔔 y «Entendido» siempre a la vista; las barras fijas de PDA, TPV, KDS y ERP se desplazan lo que mide (`--tk-h`); con varios avisos, el más antiguo y «+N». Sonido configurable, acuse por puesto y prevención de duplicados sin cambios.
+- **ERP · IVA y precios (móvil)**: las columnas del CSV se parten en líneas, enlaces como botones, sin recortes. **ERP · Carta (móvil)**: Buscar, Categoría y «+ Nuevo producto» en columna a todo el ancho.
+- **Reservas**: fecha en español completa, «Viernes, 13 de noviembre de 2026 · 20:30» (corta «vie, 13/11/2026» en franjas y listados).
+- **Tablet de bebidas**: cabecera de pedido para llevar de 3 filas (≈117 px): PARA LLEVAR, código, nombre y hora de recogida grandes.
+
+### Pruebas
+
+- Navegador (Chromium real): nuevo `tests/browser_visual.js` (navegación Mesas ↔ Para llevar, orden por hora, estados, borradores de mesa y de pedido tras recargar, ausencia de ids 9000–9999, aviso compacto con clics reales sobre menús, cabeceras y «Entendido» en PDA/ERP a 390×844, TPV 1280×800 y cocina/montaditos/barra/tablets a 1280×800, 1024×768, 1920×1080 y 800×1280, comprobación de elementos cortados y desplazamiento horizontal, controles de la carta, fecha de reservas y cabecera de la tablet). `browser_ampliacion.js` y `browser_alertas.js` adaptados a la nueva navegación.
+- Resultados finales en la sección siguiente de esta misma entrega.
+
+### Resultados (2026-11-09, tras las mejoras visuales)
+
+- Python: **275 pruebas OK** (`-W error::ResourceWarning`).
+- Navegador (Chromium real): **24 de 24 PASS**, incluido el nuevo `browser_visual.js`.
+- Capturas: `capturas_demo/antes/` (conservadas) y `capturas_demo/despues/`; comparación en `capturas_demo/index.html`.
+- Pendiente: probar sonido y táctil en Android y TPV reales; la navegación horizontal del menú del ERP en móvil recorta etiquetas largas («Mensajes y cola») pero se desplaza (no es un fallo nuevo).
+
+## Facturación, caja y registro encadenado (2026-11-09)
+
+Simulación sin validez fiscal; Verifactu/AEAT **no** se implementa (decisión del propietario) y los tipos de IVA siguen siendo una propuesta pendiente de verificar. Detalle, rutas y comparación con un TPV tipo Ágora en `FACTURACION_Y_CAJA.md`.
+
+- Nuevo `erp_fiscal.py` (migración ERP v22): tickets, facturas con NIF/CIF validado, rectificativas totales, series `T/F/R-AAAA-00001` sin huecos, libro CSV para la gestoría, resumen por tipo de IVA, movimientos de caja, informe X, cierre Z con arqueo y registro SHA-256 encadenado e inmutable (`/fiscal/verify`).
+- Pantallas ERP «Facturas» y «Caja y cierres» (`erp_ui/erp_ops.js`), aptas para móvil.
+- No se tocan cobros, devoluciones, IVA de la carta, reservas ni preparación.
+
+### Resultados
+- Python: **297 pruebas OK** (22 nuevas en `tests/test_fiscal.py`).
+- Navegador: todos PASS, incluido el nuevo `tests/browser_fiscal.js` (390×844 y 1280×800, sin desbordes).
+
+### Pendiente
+- Descuentos/invitaciones, propinas, abono parcial, factura por email/PDF, series configurables, informes por producto/camarero: requieren decisión de negocio.
+- Contrastar la lista de funciones con la documentación o una demo real de Ágora (no pude leer su manual).
+- Validar IVA y numeración con la gestoría.

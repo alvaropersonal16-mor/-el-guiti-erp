@@ -88,3 +88,8 @@ button,input,textarea{font:inherit;touch-action:manipulation}button{cursor:point
 .hint-small{font-size:12px;color:var(--muted);margin:6px 2px}
 @media (min-width:600px){.tgrid{grid-template-columns:repeat(5,1fr)}}
 .ttools span{flex-basis:100%}.ttools button{flex:1}
+
+/* Secciones Mesas | Para llevar */
+.modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;position:sticky;top:-12px;z-index:4;margin:-12px -12px 10px;padding:10px 12px;background:var(--cream);border-bottom:1px solid #dfe5da}
+.modes button{min-height:56px;border:2px solid #cbd6c8;border-radius:14px;background:#fff;font-weight:800;font-size:17px;color:var(--g);display:flex;align-items:center;justify-content:center;gap:8px}
+.modes button span{font-size:22px}.modes button.on{background:var(--g);border-color:var(--g);color:#fff;box-shadow:0 2px 6px #173a2f55}

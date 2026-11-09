@@ -52,7 +52,11 @@ function render() {
     const other = S.orders.filter(o => o.command_id === id && o.station === 'barra' && (o.destination || 'bebidas') === OTHER[DEST]).length;
     const busy = pendingAction && (pendingAction.body.command_id === id || ls.some(o => o.id === pendingAction.body.id));
     return `<article class="ticket ${!firstLoad && fresh.includes(id) ? 'fresh' : ''}" data-created="${created}">
-      <header><h2>MESA ${esc((S.table_labels || {})[first.table_no] || first.table_no)}</h2><div class="meta">Ticket #${id}<span class="age"></span></div></header>
+      ${(() => { const T = (S.takeaway || {})[first.table_no]; return T
+        ? `<header class="take${T.late ? ' late' : ''}"><div class="tk1"><span class="tkpill">🥡 PARA LLEVAR${T.late ? ' ⚠' : ''}</span><span class="tkcode">${esc(T.code)}</span></div>
+           <div class="tk2"><b class="tkname" title="${esc(T.name)}">${esc(T.name)}</b></div>
+           <div class="tk3"><span class="tkhour">Recogida ${new Date(T.pickup_at * 1000).toLocaleTimeString('es-ES', {hour: '2-digit', minute: '2-digit'})}</span><div class="meta">Ticket #${id}<span class="age"></span></div></div></header>`
+        : `<header><h2>MESA ${esc((S.table_labels || {})[first.table_no] || first.table_no)}</h2><div class="meta">Ticket #${id}<span class="age"></span></div></header>`; })()}
       <ul>${ls.map(o => `<li><button class="line ${busy ? 'busy' : ''}" data-line="${o.id}" ${busy ? 'disabled' : ''} aria-label="Recoger ${esc(o.product)}, cantidad ${o.qty}"><b>${o.qty}</b><span>${esc(o.product)}${o.note ? `<span class="note">💬 ${esc(o.note)}</span>` : ''}</span></button></li>`).join('')}</ul>
       ${other ? `<p class="other">+ ${other} producto(s) en ${OTHER[DEST]}</p>` : ''}
       <button class="done" data-ticket="${id}" ${busy ? 'disabled' : ''}>✓ Listo · recoger ${ls.length > 1 ? 'todo' : ''}</button></article>`;

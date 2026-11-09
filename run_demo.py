@@ -10,18 +10,35 @@ from pathlib import Path
 import server
 
 
-def create_server(db_path, host="127.0.0.1", port=8765, *, local_demo=False, erp_workspace=None):
+def lan_config(networks):
+    """Valida las redes del modo LAN: solo privadas o loopback, nunca públicas."""
+    import ipaddress
+    parsed = [ipaddress.ip_network(n, strict=False) for n in networks]
+    for net in parsed:
+        if not (net.is_private or net.is_loopback) or net.prefixlen < 8:
+            raise ValueError(f'Red no permitida en modo LAN: {net} (solo redes privadas)')
+    return parsed
+
+
+def create_server(db_path, host="127.0.0.1", port=8765, *, local_demo=False, erp_workspace=None, lan_networks=None, lan_hostnames=()):
     """Un ?nico proceso/base; reservar el puerto antes de crear SQLite."""
     from transport import HTTPServer
     if local_demo and host not in ('127.0.0.1', 'localhost'):
         raise ValueError('DEMO sin login solo admite --host 127.0.0.1 o localhost')
+    if lan_networks:
+        # Modo LAN: el ERP escucha en la red local y EXIGE inicio de sesión (nunca el acceso DEMO sin login).
+        if local_demo or erp_workspace is None:
+            raise ValueError('El modo LAN exige ERP con inicio de sesión (sin --demo-local)')
+        lan_networks = lan_config(lan_networks)
     if erp_workspace is not None:
-        if host != '127.0.0.1' or Path(db_path).resolve() != erp_workspace.path.resolve():
+        if (host != '127.0.0.1' and not lan_networks) or Path(db_path).resolve() != erp_workspace.path.resolve():
             raise ValueError('ERP de simulación exige su base propia y localhost')
         erp_workspace.verify()
     app = server.create_app()
     app.config['ERP_SIMULATION'] = erp_workspace is not None
-    app.config['COOKIE_SECURE'] = host not in ('127.0.0.1', 'localhost')
+    app.config['COOKIE_SECURE'] = host not in ('127.0.0.1', 'localhost') and not lan_networks   # LAN por HTTP: ver ACCESO_REMOTO_VPN.md
+    app.config['LAN_NETWORKS'] = lan_networks or None
+    app.config['LAN_HOSTNAMES'] = tuple(lan_hostnames)
     httpd = HTTPServer(app, host=host, port=port, local_demo=local_demo or erp_workspace is not None)
     server.DB = str(Path(db_path).resolve())
     try:

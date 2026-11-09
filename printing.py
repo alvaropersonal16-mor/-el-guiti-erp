@@ -15,6 +15,14 @@ ESC, GS = b'\x1b', b'\x1d'
 WIDTHS = (32, 42, 48)   # 58 mm, 80 mm fuente B ajustada, 80 mm fuente A
 
 
+class Unreachable(OSError):
+    """No se pudo abrir la conexión: nada se envió. Reintentar es seguro."""
+
+
+class Uncertain(OSError):
+    """La conexión se abrió y el envío falló o se interrumpió: puede haberse impreso."""
+
+
 def check_host(host):
     """IP literal privada o loopback; rechaza públicas, enlace local y multicast."""
     try:
@@ -92,13 +100,14 @@ def chit_text(data, width):
 
 
 def escpos(text):
-    """Texto -> ESC/POS. Las líneas con '@@' salen en negrita y doble tamaño."""
+    """Texto -> ESC/POS. '@@' = negrita y doble tamaño; '@@@' = triple tamaño (número de mesa)."""
     out = bytearray(ESC + b'@' + ESC + b't\x13')        # inicializar, página de códigos CP858 (€, acentos)
     for line in text.split('\n'):
         big = line.startswith('@@')
         if big:
-            out += ESC + b'E\x01' + GS + b'!\x11'
-            line = line[2:]
+            size = b'\x22' if line.startswith('@@@') else b'\x11'
+            out += ESC + b'E\x01' + GS + b'!' + size
+            line = line[3:] if line.startswith('@@@') else line[2:]
         out += line.encode('cp858', errors='replace') + b'\n'
         if big:
             out += ESC + b'E\x00' + GS + b'!\x00'
@@ -107,17 +116,62 @@ def escpos(text):
 
 
 def plain(text):
-    return '\n'.join(line[2:] if line.startswith('@@') else line for line in text.split('\n'))
+    return '\n'.join(line[3:] if line.startswith('@@@') else line[2:] if line.startswith('@@') else line for line in text.split('\n'))
+
+
+def command_text(data, width):
+    """Comanda de barra/cocina: mesa muy grande (o PEDIDO PARA LLEVAR), zona o cliente, nº, horas."""
+    sep = '=' * width
+    clock = lambda t: time.strftime('%H:%M', time.localtime(t))
+    take = data.get('takeaway')
+    lines = []
+    if take:
+        lines += ['@@@' + part for part in wrap('PEDIDO PARA LLEVAR', width // 3)]
+        lines += ['@@' + part for part in wrap(take['customer_name'], width // 2)]
+        lines += ['@@RECOGIDA %s  %s' % (clock(take['pickup_at']), time.strftime('%d/%m', time.localtime(take['pickup_at']))), 'Pedido %s' % take['code']]
+        if take.get('activated_late'):
+            lines.append('@@!! URGENTE: ACTIVADO TARDE !!')
+    else:
+        lines += ['@@@MESA %s' % data['table']]
+        if data.get('zone'):
+            lines.append('@@' + data['zone'])
+    lines.append(two_columns('Comanda #%d  %s' % (data['command_id'], data['station'].upper() + (' - ' + data['destination'].upper() if data.get('destination') else '')),
+                             'Enviada %s' % clock(data['now']), width))
+    lines.append(sep)
+    for item in data['items']:
+        lines.extend('@@' + part for part in wrap('%d x %s' % (item['qty'], item['name']), width // 2))
+        if item['note']:
+            lines.extend('   >> ' + part for part in wrap(item['note'], width - 6))
+    lines.append(sep)
+    return '\n'.join(lines)
+
+
+def notice_text(data, width):
+    sep = '=' * width
+    return '\n'.join(['@@@' + data['headline'][:width // 3], '@@' + data['customer_name'], 'Pedido %s' % data['code'], sep,
+                       time.strftime('%H:%M', time.localtime(data['now'])), 'No preparar / retirar si ya estaba en marcha.', sep])
 
 
 def deliver(printer, job_id, text, folder):
-    """Envía un trabajo. Lanza OSError si la impresora no responde."""
+    """Envía un trabajo. Unreachable: nada enviado (reintento seguro). Uncertain: puede haberse impreso."""
     if printer['kind'] == 'virtual':
+        mode = printer.get('simulate') or 'ok'
+        if mode == 'refuse':
+            raise Unreachable('simulada: conexión rechazada')
+        if mode == 'drop_after_send':
+            raise Uncertain('simulada: corte tras recibir el ticket')
         folder = Path(folder)
         folder.mkdir(exist_ok=True)
         (folder / ('ticket-%05d.txt' % job_id)).write_text(plain(text), encoding='utf-8')
         return
     host = check_host(printer['host'])
-    with socket.create_connection((host, printer['port']), timeout=3) as connection:
-        connection.settimeout(5)
-        connection.sendall(escpos(text))
+    try:
+        connection = socket.create_connection((host, printer['port']), timeout=3)
+    except OSError as exc:
+        raise Unreachable(str(exc)) from exc
+    try:
+        with connection:
+            connection.settimeout(5)
+            connection.sendall(escpos(text))
+    except OSError as exc:
+        raise Uncertain(str(exc)) from exc

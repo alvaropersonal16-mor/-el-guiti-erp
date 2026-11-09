@@ -7,20 +7,21 @@ let screen = 'mesas', table = null, zone = null, category = null, detail = null,
 let buffer = '', split = 1, sheetOpen = false, change = null, busy = false;
 
 function toast(text, error = false) { const t = $('#toast'); t.textContent = text; t.className = 'toast' + (error ? ' err' : ''); t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => t.hidden = true, 3400); }
-function go(name) { if (!table && name !== 'mesas') return; screen = name; change = null; render(); }
+function go(name) { if (!table && name !== 'mesas' && name !== 'llevar') return; if (screen === 'llevar' && name !== 'llevar') Takeaway.unmount(); screen = name; change = null; render(); }
 document.querySelectorAll('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
-$('#back').onclick = () => { if (screen === 'carta' && category) { category = null; render(); } else go('mesas'); };
+$('#back').onclick = () => { if (screen === 'llevar') { if (!Takeaway.back()) go('mesas'); } else if (screen === 'carta' && category) { category = null; render(); } else go('mesas'); };
 
 async function openTable(n) { table = n; category = null; buffer = ''; split = 1; screen = 'carta'; await refreshDetail(); render(); }
 async function refreshDetail() { if (table) { try { detail = await POS.detail(table); } catch (e) { if (e.status) toast(e.message, true); } } }  // sin red: se conserva el último detalle
 
 // ---------------------------------------------------------------- cabecera fija
 function header() {
-  $('#back').hidden = screen === 'mesas';
-  $('#nav').hidden = !table;
+  $('#back').hidden = screen === 'mesas' || (screen === 'llevar' && Takeaway.view === 'list');
+  $('#nav').hidden = !table || screen === 'llevar';
   document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === screen));
   const count = table ? POS.draftCount(table) : 0;
   $('#draft-badge').hidden = !count; $('#draft-badge').textContent = count;
+  if (screen === 'llevar') { $('#caption').textContent = 'EL GUITI · COMANDERO'; $('#title').textContent = ({detail: 'Pedido para llevar', form: 'Pedido para llevar'})[Takeaway.view] || '🥡 Para llevar'; $('#money').hidden = true; return; }
   if (screen === 'mesas' || !table) { $('#caption').textContent = 'EL GUITI · COMANDERO'; $('#title').textContent = 'Seleccionar mesa'; $('#money').hidden = true; return; }
   const t = S.byTable[table] || {};
   $('#caption').textContent = ({carta: 'Familias y productos', ticket: 'Ticket actual', cobro: 'Cobro'})[screen];
@@ -33,7 +34,19 @@ function header() {
 function render() {
   header();
   $('#net').classList.toggle('off', !S.online);
-  if (screen === 'mesas') renderTables(); else if (screen === 'carta') renderCarta(); else if (screen === 'ticket') renderTicket(); else renderCobro();
+  if (screen === 'mesas') renderTables(); else if (screen === 'llevar') renderLlevar(); else if (screen === 'carta') renderCarta(); else if (screen === 'ticket') renderTicket(); else renderCobro();
+}
+
+// ---------------------------------------------------------------- secciones: Mesas | 🥡 Para llevar
+function modeTabs(active) {
+  return `<div class="modes" role="tablist" aria-label="Sección"><button role="tab" data-mode="mesas" aria-selected="${active === 'mesas'}" class="${active === 'mesas' ? 'on' : ''}"><span>▦</span> Mesas</button>
+    <button role="tab" data-mode="llevar" aria-selected="${active === 'llevar'}" class="${active === 'llevar' ? 'on' : ''}"><span>🥡</span> Para llevar</button></div>`;
+}
+function bindModes() { document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => { if (b.dataset.mode !== screen) go(b.dataset.mode); }); }
+function renderLlevar() {
+  $('#screen').innerHTML = modeTabs('llevar') + '<div id="tk-host"></div>';
+  bindModes();
+  Takeaway.mount($('#tk-host'), {onView: () => header()});
 }
 
 // ---------------------------------------------------------------- 1. mesas (dinámicas)
@@ -63,7 +76,7 @@ function renderTables() {
     body = `<div class="tgrid">${S.tables.filter(t => t.zone === zone).map(tableCard).join('')}</div>`;
   }
   const open = S.tables.filter(t => t.zone === zone && t.session_id).length;
-  $('#screen').innerHTML = `<div class="zones">${zones.map(z => `<button data-zone="${esc(z)}" class="${z === zone ? 'on' : ''}">${esc(z)} <small>${S.tables.filter(t => t.zone === z).length}</small></button>`).join('')}</div>
+  $('#screen').innerHTML = `${modeTabs('mesas')}<div class="zones">${zones.map(z => `<button data-zone="${esc(z)}" class="${z === zone ? 'on' : ''}">${esc(z)} <small>${S.tables.filter(t => t.zone === z).length}</small></button>`).join('')}</div>
     <div class="ttools"><span>${S.tables.filter(t => t.zone === zone).length} mesas · ${open} ocupadas</span>
       <button id="view-toggle">${tableView === 'lista' ? '▣ Plano' : '☷ Lista'}</button><button id="manage" class="${managing ? 'on' : ''}">${managing ? 'Hecho' : 'Gestionar'}</button><button id="add-table">＋ Mesa</button></div>
     ${body}${legend}`;
@@ -73,15 +86,19 @@ function renderTables() {
   $('#view-toggle').onclick = () => { tableView = tableView === 'lista' ? 'plano' : 'lista'; render(); };
   $('#manage').onclick = () => { managing = !managing; render(); };
   $('#add-table').onclick = addTableSheet;
+  bindModes();
 }
 async function addTableSheet() {
   const zones = POS.zones();
   let suggestion = '';
   try { suggestion = (await POS.suggestLabel(zone)).label; } catch (_) {}
+  let free = [];
+  try { free = (await POS.availableNumbers()).available.slice(0, 30); } catch (_) {}
   openSheet(`<h3>Añadir mesa</h3><p>Se asigna un número libre. La mesa aparece al momento en todos los dispositivos.</p>
     <b>Zona</b><div class="chips">${zones.map(z => `<button data-zchoice="${esc(z)}" class="${z === zone ? 'on' : ''}">${esc(z)}</button>`).join('')}</div>
     <input id="t-zone" class="field" maxlength="30" placeholder="…o escribe una zona nueva" value="${esc(zone)}">
     <b>Etiqueta</b><input id="t-label" class="field" maxlength="12" value="${esc(suggestion)}" placeholder="Ej. G19">
+    <b>Número interno (opcional)</b><input id="t-num" class="field" inputmode="numeric" list="t-nums" placeholder="Automático (el más bajo libre)"><datalist id="t-nums">${free.map(n => `<option value="${n}">`).join('')}</datalist>
     <button class="big" id="t-ok">Añadir mesa</button><button class="big ghost" id="t-cancel">Cancelar</button>`);
   document.querySelectorAll('[data-zchoice]').forEach(b => b.onclick = async () => {
     $('#t-zone').value = b.dataset.zchoice;
@@ -91,7 +108,7 @@ async function addTableSheet() {
   $('#t-ok').onclick = async () => {
     const z = $('#t-zone').value.trim(), l = $('#t-label').value.trim();
     if (!z) { toast('Indica la zona', true); return; }
-    try { const r = await POS.addTable(z, l); closeSheet(); zone = r.zone; toast(`Mesa ${r.label} añadida (nº ${r.table})`); render(); }
+    try { const r = await POS.addTable(z, l, Number($('#t-num').value) || undefined); closeSheet(); zone = r.zone; toast(`Mesa ${r.label} añadida (nº ${r.table})`); render(); }
     catch (e) { toast(e.message, true); }
   };
 }
@@ -274,6 +291,7 @@ async function closeTable() {
   setInterval(async () => {
     const changed = await POS.poll();
     $('#net').classList.toggle('off', !S.online);
+    if (screen === 'llevar') { if (changed && !sheetOpen) await Takeaway.refresh(); return; }   // la vista de pedidos para llevar se refresca sola y no pierde el formulario
     if (!changed || sheetOpen || busy) return;
     if (table) await refreshDetail();
     if (!(screen === 'cobro' && buffer)) render(); else header();

@@ -19,7 +19,7 @@ def initialize():
         db.execute('CREATE TABLE IF NOT EXISTS erp_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)')
         version = db.execute("SELECT value FROM erp_meta WHERE key='version'").fetchone()
         version = int(version['value']) if version else 0
-        if version > 16:
+        if version > 22:
             raise RuntimeError('Versión ERP desconocida')
         if version < 1:
             db.execute('''CREATE TABLE erp_products (
@@ -143,11 +143,29 @@ def initialize():
         if version < 16:
             from erp_tables import migrate_v16
             migrate_v16(db)
+        if version < 17:
+            from erp_vat import migrate_v17
+            migrate_v17(db)
+        if version < 18:
+            from erp_takeaway import migrate_v18
+            migrate_v18(db)
+        if version < 19:
+            from erp_printq import migrate_v19
+            migrate_v19(db)
+        if version < 20:
+            from erp_crm import migrate_v20
+            migrate_v20(db)
+        if version < 21:
+            from erp_takeaway import migrate_v21
+            migrate_v21(db)
+        if version < 22:
+            from erp_fiscal import migrate_v22
+            migrate_v22(db)
         if not db.execute('SELECT 1 FROM erp_cash_sessions WHERE closed IS NULL').fetchone():
             db.execute('INSERT INTO erp_cash_sessions(opened) VALUES(?)',(time.time(),))
 
 
-def add_charges(db, session_id, order_ids, items):
+def add_charges(db, session_id, order_ids, items, modality='dine_in'):
     """Parte de la transacción de comanda; no hace commit por su cuenta."""
     from server import RequestError
     account = db.execute("SELECT id FROM erp_accounts WHERE session_id=? AND status='open'", (session_id,)).fetchone()
@@ -156,15 +174,27 @@ def add_charges(db, session_id, order_ids, items):
                                 (session_id, time.time())).lastrowid
     else:
         account_id = account['id']
+    from erp_vat import rate_for
     for order_id, item in zip(order_ids, items):
-        row = db.execute('''SELECT o.id,o.product,o.qty,p.id AS product_id,p.price_cents,p.tax_code,p.tax_rate_bp
+        # `frozen`: precio, IVA y suplementos fijados al CONFIRMAR un pedido para llevar. Se respetan
+        # aunque la carta haya cambiado (o el producto se haya retirado) hasta que se activa.
+        frozen = item.get('frozen')
+        row = db.execute('''SELECT o.id,o.product,o.qty,p.id AS product_id,p.price_cents,p.tax_code,p.tax_rate_bp,p.tax_rate_takeaway_bp,p.tax_status
                             FROM orders o JOIN erp_products p ON p.name=o.product
-                            WHERE o.id=? AND p.active=1''', (order_id,)).fetchone()
+                            WHERE o.id=? AND (p.active=1 OR ?)''', (order_id, int(bool(frozen)))).fetchone()
         if row is None:
             raise RequestError('Producto sin precio de simulación', 409)
-        charge_id = db.execute('''INSERT INTO erp_charges(account_id,order_id,product_id,name,quantity,price_cents,created,tax_code,tax_rate_bp)
-                      VALUES(?,?,?,?,?,?,?,?,?)''',
-                   (account_id, order_id, row['product_id'], row['product'], row['qty'], row['price_cents'], time.time(),row['tax_code'],row['tax_rate_bp'])).lastrowid
+        if frozen:
+            price, code, rate, verified = frozen['price_cents'], frozen['tax_code'], frozen['tax_rate_bp'], int(frozen['tax_verified'])
+        else:
+            price, code, rate, verified = row['price_cents'], row['tax_code'], rate_for(row, modality), int(row['tax_status'] == 'verified')
+        charge_id = db.execute('''INSERT INTO erp_charges(account_id,order_id,product_id,name,quantity,price_cents,created,tax_code,tax_rate_bp,modality,tax_verified)
+                      VALUES(?,?,?,?,?,?,?,?,?,?,?)''',
+                   (account_id, order_id, row['product_id'], row['product'], row['qty'], price, time.time(), code, rate, modality, verified)).lastrowid
+        if frozen:
+            for extra in frozen['supplements']:
+                db.execute('INSERT INTO erp_charge_supplements VALUES(?,?,?,?)', (charge_id, extra['id'], extra['name'], extra['price_cents']))
+            continue
         for supplement_id in item.get('supplements', []):
             extra = db.execute('SELECT * FROM erp_supplements WHERE id=? AND active=1', (supplement_id,)).fetchone()
             if not extra:
@@ -240,7 +270,8 @@ def list_managers():
     with conn() as db:
         rows=db.execute('''SELECT u.id,u.username,EXISTS(SELECT 1 FROM erp_permissions p
                            WHERE p.user_id=u.id AND p.permission='manager') AS manager,
-                           EXISTS(SELECT 1 FROM erp_permissions p WHERE p.user_id=u.id AND p.permission='cashier') AS cashier
+                           EXISTS(SELECT 1 FROM erp_permissions p WHERE p.user_id=u.id AND p.permission='cashier') AS cashier,
+                           EXISTS(SELECT 1 FROM erp_permissions p WHERE p.user_id=u.id AND p.permission='reservations') AS reservations
                            FROM users u WHERE u.role='waiter' AND u.enabled=1 ORDER BY u.username''').fetchall()
         return jsonify(users=[dict(row) for row in rows])
 
@@ -456,7 +487,8 @@ def live():
             methods[row['method']] = row['n']
         for row in db.execute('SELECT p.method,SUM(r.amount_cents) n FROM erp_refunds r JOIN erp_payments p ON p.id=r.payment_id GROUP BY p.method').fetchall():
             methods[row['method']] -= row['n']
-        return jsonify(open_tables=db.execute('SELECT COUNT(*) FROM table_sessions WHERE closed IS NULL').fetchone()[0],
+        return jsonify(open_tables=db.execute('SELECT COUNT(*) FROM table_sessions WHERE closed IS NULL AND table_no<9000').fetchone()[0],
+                       takeaways_open=db.execute("SELECT COUNT(*) FROM erp_takeaways WHERE status IN ('scheduled','preparing','ready','no_show')").fetchone()[0],
                        pending=pending, pending_bar=pending_bar, net_by_method=methods,
                        commands=db.execute('SELECT COUNT(*) FROM command_headers').fetchone()[0],
                        debts=sum(entry['cents'] for entry in table_debts(db).values()),
@@ -597,6 +629,10 @@ def pay(account_id):
         incident = db.execute('SELECT * FROM erp_incidents WHERE account_id=?', (account_id,)).fetchone()
         if not account or (account['status'] != 'open' and not (account['status']=='incident' and incident and incident['resolution'] is None)):
             raise RequestError('Cuenta no disponible para cobro', 409)
+        from erp_takeaway import is_takeaway_table
+        owner = db.execute('SELECT table_no FROM table_sessions WHERE id=?', (account['session_id'],)).fetchone()
+        if owner and is_takeaway_table(owner['table_no']):
+            raise RequestError('Un pedido para llevar solo se cobra al entregarlo (Para llevar › Cobrar y entregar)', 409)
         charged, paid = totals(db, account_id)
         if amount > charged-paid:
             raise RequestError('El cobro supera el saldo pendiente', 409)
@@ -706,6 +742,7 @@ def mark_incident(account_id):
         account=db.execute('''SELECT a.*,s.table_no,s.closed FROM erp_accounts a JOIN table_sessions s ON s.id=a.session_id
                               WHERE a.id=?''',(account_id,)).fetchone()
         if not account or account['status']!='open' or account['closed'] is not None:raise RequestError('Cuenta o visita no disponibles',409)
+        if account['table_no']>=9000:raise RequestError('Un pedido para llevar no recogido se marca desde Para llevar',409)
         charged,paid=totals(db,account_id)
         if charged<=paid:raise RequestError('La cuenta no tiene saldo pendiente',409)
         if db.execute('''SELECT 1 FROM orders o JOIN command_headers h ON h.id=o.command_id
@@ -819,3 +856,8 @@ def refund(account_id):
 import erp_menu  # noqa: E402,F401
 import erp_pos  # noqa: E402,F401  plano de sala, familias y permiso de cobro
 import erp_tables  # noqa: E402,F401  mesas dinámicas y plano opcional
+import erp_vat  # noqa: E402,F401  IVA, base/cuota e importación de precios verificados
+import erp_takeaway  # noqa: E402,F401  pedidos para llevar
+import erp_printq  # noqa: E402,F401  cola de impresión persistente
+import erp_crm  # noqa: E402,F401  agenda, reservas y recordatorios
+import erp_fiscal  # noqa: E402,F401  facturas, rectificativas, caja (X/Z) y registro encadenado

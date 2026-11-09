@@ -219,7 +219,7 @@ function openTables() {
         ${managing && free ? `<button class="retire" data-retire="${t.table}">Retirar</button>` : ''}</div>`; }).join('')}</div>`;
   }
   openDialog(`<div class="bar"><h2>Mesas</h2><div class="zones">${zones.map(z => `<button data-zone="${esc(z)}" class="${z === zone ? 'on' : ''}">${esc(z)} · ${S.tables.filter(t => t.zone === z).length}</button>`).join('')}</div>
-      <span><button class="btn" id="t-view">${tableView === 'lista' ? '▣ Plano' : '☷ Lista'}</button> <button class="btn ${managing ? 'pri' : ''}" id="t-manage">${managing ? 'Hecho' : 'Gestionar'}</button> <button class="btn" id="t-add">＋ Mesa</button> <button class="btn" id="d-close">Cerrar</button></span></div>${body}`, 'tables');
+      <span><button class="btn" id="t-view">${tableView === 'lista' ? '▣ Plano' : '☷ Lista'}</button> <button class="btn ${managing ? 'pri' : ''}" id="t-manage">${managing ? 'Hecho' : 'Gestionar'}</button> <button class="btn" id="t-add">＋ Mesa</button> <button class="btn" id="t-take">🥡 Para llevar</button> <button class="btn" id="d-close">Cerrar</button></span></div>${body}`, 'tables');
   document.querySelectorAll('[data-zone]').forEach(b => b.onclick = () => { zone = b.dataset.zone; openTables(); });
   document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => selectTable(+b.dataset.pick));
   document.querySelectorAll('[data-retire]').forEach(b => b.onclick = async () => {
@@ -231,21 +231,25 @@ function openTables() {
   $('#t-view').onclick = () => { tableView = tableView === 'lista' ? 'plano' : 'lista'; openTables(); };
   $('#t-manage').onclick = () => { managing = !managing; openTables(); };
   $('#t-add').onclick = addTableDialog;
+  $('#t-take').onclick = () => Takeaway.open();
 }
 async function addTableDialog() {
   let suggestion = '';
   try { suggestion = (await POS.suggestLabel(zone)).label; } catch (_) {}
+  let free = [];
+  try { free = (await POS.availableNumbers()).available.slice(0, 30); } catch (_) {}
   openDialog(`<h2>Añadir mesa</h2><p>Se asigna un número libre y aparece al momento en todos los dispositivos.</p>
     <div class="zones">${POS.zones().map(z => `<button data-zc="${esc(z)}" class="${z === zone ? 'on' : ''}">${esc(z)}</button>`).join('')}</div>
     <label>Zona <input type="text" id="t-zone" maxlength="30" value="${esc(zone)}"></label>
     <label>Etiqueta <input type="text" id="t-label" maxlength="12" value="${esc(suggestion)}"></label>
+    <label>Número interno (opcional) <input type="text" id="t-num" inputmode="numeric" list="t-nums" placeholder="Automático"></label><datalist id="t-nums">${free.map(n => `<option value="${n}">`).join('')}</datalist>
     <p><button class="btn pri" id="t-ok">Añadir mesa</button> <button class="btn" id="t-back">Volver</button></p>`);
   document.querySelectorAll('[data-zc]').forEach(b => b.onclick = async () => { $('#t-zone').value = b.dataset.zc; try { $('#t-label').value = (await POS.suggestLabel(b.dataset.zc)).label; } catch (_) {} });
   $('#t-back').onclick = openTables;
   $('#t-ok').onclick = async () => {
     const z = $('#t-zone').value.trim(), l = $('#t-label').value.trim();
     if (!z) { notice('Indica la zona', 'err'); return; }
-    try { const r = await POS.addTable(z, l); zone = r.zone; notice(`Mesa ${r.label} añadida (nº ${r.table})`, 'ok'); openTables(); } catch (e) { err(e); }
+    try { const r = await POS.addTable(z, l, Number($('#t-num').value) || undefined); zone = r.zone; notice(`Mesa ${r.label} añadida (nº ${r.table})`, 'ok'); openTables(); } catch (e) { err(e); }
   };
 }
 $('#a-open').onclick = () => {
@@ -253,6 +257,7 @@ $('#a-open').onclick = () => {
   openDialog(`<div class="bar"><h2>Tickets abiertos</h2><button class="btn" id="d-close">Cerrar</button></div><div class="list">${open.map(t => `<button data-pick="${t.table}"><b>${esc(POS.label(t.table))}</b><span>${POS.TABLE[t.status]}${POS.draftCount(t.table) ? ' · borrador' : ''} · pend. C${t.pending.cocina} M${t.pending.montaditos} B${t.pending_bar.bebidas} T${t.pending_bar.tapas}</span><span>${money(t.balance_cents)}</span><span>${t.debt_cents ? 'Deuda ' + money(t.debt_cents) : ''}</span></button>`).join('') || '<p class="empty">No hay tickets abiertos.</p>'}</div>`);
   document.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => selectTable(+b.dataset.pick));
 };
+$('#a-take').onclick = () => Takeaway.open();
 $('#a-logout').onclick = async () => { try { await POS.api('/api/logout', {}); location.href = '/'; } catch (e) { err(e); } };
 
 let dialogKind = null;

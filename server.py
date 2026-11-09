@@ -75,6 +75,7 @@ def validate(path,data):
   if path=='/api/pause':boolean(data.get('pause'),'Pausa')
  elif path=='/api/close-table':
   integer(data.get('table'),'Mesa',1,max_table());integer(data.get('session_id'),'Visita',1)
+  if data['table']>=9000 and current_app.config.get('ERP_SIMULATION'):raise RequestError('Un pedido para llevar se cierra al entregarlo o cancelarlo (Para llevar)',409)
  elif path!='/api/reset':raise RequestError('Ruta desconocida',404)
  return data
 
@@ -112,6 +113,16 @@ def reconcile(c):
    c.execute('UPDATE batches SET activated=1 WHERE id=?',(b['id'],));event(c,'activated',{'batch':b['id'],'table':b['table_no']})
 LIVE_ORDERS="SELECT o.*,h.session_id FROM orders o JOIN command_headers h ON h.id=o.command_id JOIN table_sessions s ON s.id=h.session_id WHERE o.picked IS NULL AND o.cancelled IS NULL AND s.closed IS NULL ORDER BY o.id"
 
+def erp_state_extra(c):
+ labels=dict(c.execute('SELECT table_no,label FROM erp_tables WHERE active=1 ORDER BY sort_order,table_no'))
+ take={}
+ for t in c.execute("SELECT id,code,customer_name,pickup_at,slot,activated_late,activated_at FROM erp_takeaways WHERE slot IS NOT NULL AND status IN ('preparing','ready')"):
+  take[t['slot']]={'id':t['id'],'code':t['code'],'name':t['customer_name'],'pickup_at':t['pickup_at'],'late':bool(t['activated_late']),'activated_at':t['activated_at'],
+   'acks':[r[0] for r in c.execute('SELECT scope FROM erp_takeaway_acks WHERE takeaway_id=?',(t['id'],))]}
+ from erp_crm import setting
+ alerts={'sound':setting(c,'takeaway_alert_sound')=='1','repeat':int(setting(c,'takeaway_alert_repeat'))}
+ return {'table_labels':labels,'takeaway':take,'alerts':alerts}
+
 def state(*,history=False):
  with LOCK,conn() as c:
   c.execute('PRAGMA query_only=ON');c.execute('BEGIN')
@@ -120,7 +131,7 @@ def state(*,history=False):
   batches='SELECT * FROM batches ORDER BY id' if history else 'SELECT b.* FROM batches b JOIN table_sessions s ON s.id=b.session_id WHERE b.picked IS NULL AND b.finished_at IS NULL AND s.closed IS NULL ORDER BY b.id'
   commands='SELECT * FROM command_headers ORDER BY id' if history else 'SELECT h.* FROM command_headers h JOIN table_sessions s ON s.id=h.session_id WHERE s.closed IS NULL AND h.id IN (SELECT command_id FROM orders WHERE picked IS NULL AND cancelled IS NULL) ORDER BY h.id'
   sessions='SELECT * FROM table_sessions ORDER BY id' if history else 'SELECT * FROM table_sessions WHERE closed IS NULL ORDER BY id'
-  extra={'table_labels':dict(c.execute('SELECT table_no,label FROM erp_tables WHERE active=1 ORDER BY sort_order,table_no'))} if has_request_context() and current_app.config.get('ERP_SIMULATION') else {}
+  extra=erp_state_extra(c) if has_request_context() and current_app.config.get('ERP_SIMULATION') else {}
   return {**extra,'schema_version':SCHEMA_VERSION,'table_versions':dict(c.execute('SELECT table_no,generation FROM table_epochs')),'sessions':[dict(x) for x in c.execute(sessions)],'commands':[dict(x) for x in c.execute(commands)],'revision':int(meta['revision']),'instance_id':meta['instance_id'],'orders':[dict(x) for x in c.execute(orders)], 'batches':[dict(x) for x in c.execute(batches)], 'menu':[{'id':i,'name':n,'station':s,'category':c} for i,n,s,c in request_catalog()], 'events':[dict(x) for x in c.execute('SELECT * FROM events ORDER BY id DESC LIMIT 20')], 'now':time.time()}
 
 def ensure_open(c,command_id):
@@ -203,7 +214,8 @@ def action(path,data):
    if current_app.config.get('ERP_SIMULATION'):
     from erp import add_charges
     add_charges(c,current,order_ids,items)
-    from erp_menu import enqueue_chits,assign_destinations
+    from erp_menu import assign_destinations
+    from erp_printq import enqueue_chits
     assign_destinations(c,command_id)
     enqueue_chits(c,command_id,table,selected)
    event(c,'order',{'table':table,'items':selected,'batch':batch,'command_id':command_id,'session_id':current,'order_ids':order_ids})
@@ -362,7 +374,7 @@ def create_app():
  @app.get('/erp/<asset>')
  def erp_frontend(asset='index.html'):
   if not app.config['ERP_SIMULATION']:raise RequestError('ERP no disponible',404)
-  types={'index.html':'text/html','erp.css':'text/css','erp.js':'text/javascript','erp_menu.js':'text/javascript','erp_floor.js':'text/javascript'}
+  types={'index.html':'text/html','erp.css':'text/css','erp.js':'text/javascript','erp_menu.js':'text/javascript','erp_floor.js':'text/javascript','erp_ops.js':'text/javascript','erp_ops.css':'text/css'}
   if asset not in types:raise RequestError('Archivo no publicado',404)
   filename=os.path.join(ROOT,'erp_ui',asset)
   return send_file(filename,mimetype=types[asset],conditional=False)
@@ -374,7 +386,7 @@ def create_app():
  @app.get('/pos/<asset>')
  def pos_assets(asset):
   if not app.config['ERP_SIMULATION']:raise RequestError('No disponible',404)
-  types={'core.js':'text/javascript','pda.js':'text/javascript','pda.css':'text/css'}
+  types={'core.js':'text/javascript','pda.js':'text/javascript','pda.css':'text/css','takeaway.js':'text/javascript','alerts.js':'text/javascript'}
   if asset not in types:raise RequestError('Archivo no publicado',404)
   return send_file(os.path.join(ROOT,'pos_ui',asset),mimetype=types[asset],conditional=False)
  @app.get('/kds/<destination>')
@@ -437,6 +449,21 @@ def create_app():
   integer(after,'Cursor',0)
   with conn() as c:rows=[dict(r) for r in c.execute('SELECT * FROM events WHERE id>? ORDER BY id LIMIT 200',(after,))]
   return jsonify(events=rows,next_after=rows[-1]['id'] if rows else after)
+ @app.post('/api/takeaway-ack')
+ def takeaway_ack():
+  # Acuse del aviso de «pedido para llevar activado», por puesto: lo silencia en todos los dispositivos de ese puesto.
+  if not app.config['ERP_SIMULATION']:raise RequestError('No disponible',404)
+  data=request.get_json(silent=True)
+  if not isinstance(data,dict) or set(data)!={'takeaway','scope'}:raise RequestError('Acuse inválido')
+  integer(data['takeaway'],'Pedido',1)
+  allowed={'admin':{'front','cocina','montaditos','barra'},'waiter':{'front'},'cocina':{'cocina'},'montaditos':{'montaditos'},'barra':{'barra'}}.get(g.actor['role'],set())
+  if data['scope'] not in allowed:raise RequestError('Sin permiso para este puesto',403)
+  with LOCK,conn() as c:
+   c.execute('BEGIN IMMEDIATE')
+   if not c.execute('SELECT 1 FROM erp_takeaways WHERE id=?',(data['takeaway'],)).fetchone():raise RequestError('Pedido no encontrado',404)
+   if c.execute('INSERT OR IGNORE INTO erp_takeaway_acks VALUES(?,?,?,?)',(data['takeaway'],data['scope'],time.time(),g.actor['id'])).rowcount:
+    c.execute("UPDATE app_meta SET value=CAST(value AS INTEGER)+1 WHERE key='revision'")
+  return jsonify(ok=True)
  @app.post('/api/<operation>')
  def post_action(operation):
   security.authorize(operation)

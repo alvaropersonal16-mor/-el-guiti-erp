@@ -24,6 +24,8 @@ class HTTPServer:
     def __init__(self, app, host='127.0.0.1', port=8765, *, local_demo=False):
         self._stop = threading.Event()
         self._map = {}
+        self._app = app
+        self._ticker = None
         sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         try:
             if os.name == 'nt':
@@ -44,12 +46,24 @@ class HTTPServer:
             sock.close()
             raise
 
+    def _tick_loop(self):
+        # Tareas periódicas (solo ERP): activación de pedidos, impresión, recordatorios.
+        import erp_jobs
+        while not self._stop.wait(self._app.config.get('TICK_SECONDS', 5)):
+            with self._app.app_context():
+                erp_jobs.tick()
+
     def serve_forever(self):
+        if self._app.config.get('ERP_SIMULATION') and self._ticker is None:
+            self._ticker = threading.Thread(target=self._tick_loop, name='guiti-jobs', daemon=True)
+            self._ticker.start()
         while not self._stop.is_set():
             wasyncore.loop(timeout=0.1, count=1, map=self._map)
 
     def shutdown(self):
         self._stop.set()
+        if self._ticker is not None and self._ticker is not threading.current_thread():
+            self._ticker.join(timeout=10)
 
     def server_close(self):
         self.shutdown()

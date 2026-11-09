@@ -56,6 +56,12 @@ Crea una base **temporal** con carta real, precios ficticios y 34 mesas iniciale
 
 Solo escucha en `127.0.0.1` y usa el usuario ficticio `DEMO`. Al detenerla con Ctrl+C la base temporal se elimina; con `--keep` se conserva y la consola indica el `--resume` para reabrirla. Si el puerto está ocupado (WinError 10048), usa otro (`--port 8877`). Más detalle: `ERP_SIMULACION.md`.
 
+## Ampliación (pedidos para llevar, reservas, IVA, impresión de barra)
+
+Ver `ERP_PROGRESS.md` (sección «Ampliación integral»), `PEDIDOS_PARA_LLEVAR.md`, `IVA_Y_PRECIOS.md`, `IMPRESION_BARRA.md`, `RESERVAS_Y_AGENDA.md`, `RECORDATORIOS_RESERVAS.md` y `ACCESO_MOVIL_Y_REMOTO.md`. Probar desde el móvil en la Wi-Fi del bar: `run_erp_demo.py --lan`.
+
+Facturas, rectificativas, cierre de caja X/Z y registro encadenado (simulación, sin validez fiscal): `FACTURACION_Y_CAJA.md`.
+
 ## Demo de comandas sin ERP
 
 La aplicación de comandas clásica (sin TPV/ERP) sigue disponible:

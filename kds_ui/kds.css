@@ -42,3 +42,14 @@ button{font:inherit;cursor:pointer;touch-action:manipulation}
 @media (max-width:700px){.top h1{font-size:22px}.clock{display:none}.board{grid-template-columns:1fr}}
 
 [hidden]{display:none!important}
+
+/* Pedido para llevar: cabecera compacta (3 filas), legible a distancia */
+.ticket header.take{display:block;padding:6px 12px 6px;background:#fde7c8;border-bottom:3px solid #e08a1e}
+.ticket header.take.late{background:#f7d0c8;border-bottom-color:#c2410c}
+.take .tk1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.take .tkpill{background:#c2410c;color:#fff;border-radius:8px;padding:2px 9px;font-size:18px;font-weight:900;letter-spacing:.02em;white-space:nowrap}
+.take .tkcode{font-size:17px;font-weight:900;color:#5b2a06;white-space:nowrap}
+.take .tk2{margin-top:3px}.take .tkname{display:block;font-size:28px;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.take .tk3{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;margin-top:1px}
+.take .tkhour{font-size:28px;font-weight:900;white-space:nowrap}
+.take .meta{font-size:12px;line-height:1.2;color:#5b4630;text-align:right;white-space:nowrap}.take .meta .age{display:block;font-size:15px;font-weight:800}

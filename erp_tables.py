@@ -15,6 +15,7 @@ from erp import blueprint
 from erp_menu import write, text
 
 MAX_TABLE = 9999
+TAKEAWAY_BASE = 9000   # 9000..9999: huecos internos de pedidos para llevar, nunca mesas
 SHAPES = ('square', 'round', 'rect')
 INITIAL = [('Salón pequeño', 'P', 7), ('Salón grande', 'G', 18), ('Terraza', 'T', 9)]   # 34 mesas iniciales
 
@@ -188,13 +189,23 @@ def suggest():
         return jsonify(label=suggest_label(db, ' '.join(zone.split())))
 
 
+@blueprint.get('/tables/available')
+def available_numbers():
+    """Números de mesa libres (sin registro ni historial), para elegir al crear una mesa."""
+    from server import conn
+    with conn() as db:
+        taken = {r[0] for r in db.execute('SELECT table_no FROM erp_tables')} | active_numbers(db)
+        free = [n for n in range(1, TAKEAWAY_BASE) if n not in taken][:60]
+    return jsonify(available=free)
+
+
 @blueprint.post('/tables')
 def add_table():
     """Alta de mesa desde PDA, TPV o ERP: número libre sin actividad previa."""
     from server import RequestError, event
 
     def build(db, data):
-        if set(data) - {'zone', 'label', 'shape'} or 'zone' not in data:
+        if set(data) - {'zone', 'label', 'shape', 'table'} or 'zone' not in data:
             raise RequestError('Datos de mesa inválidos')
         zone = text(data['zone'], 'Zona', 30)
         label = text(data['label'], 'Etiqueta', 12) if data.get('label') else suggest_label(db, zone)
@@ -204,7 +215,13 @@ def add_table():
         if db.execute('SELECT 1 FROM erp_tables WHERE label=? AND active=1', (label,)).fetchone():
             raise RequestError(f'Ya existe una mesa activa {label}', 409)
         taken = {r[0] for r in db.execute('SELECT table_no FROM erp_tables')} | active_numbers(db)
-        number = next((n for n in range(1, MAX_TABLE + 1) if n not in taken), None)
+        if data.get('table') is not None:
+            from server import integer
+            number = integer(data['table'], 'Número de mesa', 1, TAKEAWAY_BASE - 1)
+            if number in taken:
+                raise RequestError(f'El número {number} no está disponible (en uso o con historial)', 409)
+        else:
+            number = next((n for n in range(1, TAKEAWAY_BASE) if n not in taken), None)
         if number is None:
             raise RequestError('No quedan números de mesa', 409)
         order = db.execute('SELECT COALESCE(MAX(sort_order),0)+1 FROM erp_tables').fetchone()[0]

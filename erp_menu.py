@@ -164,6 +164,8 @@ def save_product(db, product_id, fields):
     fields['destination'] = (fields.get('destination', before['destination']) or 'bebidas') if station == 'barra' else None
     changes = {k: v for k, v in fields.items() if before[k] != v}
     if changes:
+        from erp_vat import record_changes
+        record_changes(db, product_id, before, changes, 'manual')
         db.execute('UPDATE erp_products SET %s WHERE id=?' % ','.join(f'{k}=?' for k in changes), (*changes.values(), product_id))
         event(db, 'erp_product_changed', {'product_id': product_id, 'before': {k: before[k] for k in changes}, 'after': changes})
     return product_id
@@ -173,7 +175,7 @@ def save_product(db, product_id, fields):
 def menu_admin():
     from server import conn
     with conn() as db:
-        products = [dict(r) for r in db.execute('''SELECT id,name,station,destination,category,price_cents,tax_rate_bp,active,sort_order
+        products = [dict(r) for r in db.execute('''SELECT id,name,station,destination,category,price_cents,tax_rate_bp,tax_rate_takeaway_bp,tax_status,price_status,active,sort_order
                                                    FROM erp_products ORDER BY sort_order,id''')]
         extras = [dict(r) for r in db.execute('SELECT id,name,price_cents,active FROM erp_supplements ORDER BY name')]
         manager = g.actor['role'] == 'admin' or bool(db.execute("SELECT 1 FROM erp_permissions WHERE user_id=? AND permission='manager'", (g.actor['id'],)).fetchone())
@@ -237,7 +239,7 @@ def print_folder():
 
 def printer_fields(data):
     from server import RequestError, integer, boolean
-    if set(data) - {'name', 'kind', 'host', 'port', 'width', 'bills', 'stations', 'active'} or not {'name', 'kind'} <= set(data):
+    if set(data) - {'name', 'kind', 'host', 'port', 'width', 'bills', 'stations', 'active', 'destinations', 'simulate'} or not {'name', 'kind'} <= set(data):
         raise RequestError('Campos de impresora inválidos')
     fields = {'name': text(data['name'], 'Nombre', 40), 'kind': data['kind']}
     if fields['kind'] not in ('network', 'virtual'):
@@ -256,6 +258,13 @@ def printer_fields(data):
     if not isinstance(stations, list) or any(s not in CHIT_STATIONS for s in stations) or len(set(stations)) != len(stations):
         raise RequestError('Las comandas impresas solo admiten cocina y barra (montaditos usa su pantalla)')
     fields['stations'] = ','.join(sorted(stations))
+    destinations = data.get('destinations', [])
+    if not isinstance(destinations, list) or any(d not in DESTINATIONS for d in destinations) or len(set(destinations)) != len(destinations):
+        raise RequestError('Destinos de barra inválidos (bebidas, tapas)')
+    fields['destinations'] = ','.join(sorted(destinations))
+    fields['simulate'] = data.get('simulate', 'ok')
+    if fields['simulate'] not in ('ok', 'refuse', 'drop_after_send') or (fields['simulate'] != 'ok' and fields['kind'] != 'virtual'):
+        raise RequestError('Simulación de fallo solo en impresoras virtuales')
     return fields
 
 
@@ -270,6 +279,7 @@ def printers():
                                              (int(g.actor['role'] == 'admin'),))]
     for row in rows:
         row['stations'] = [s for s in row['stations'].split(',') if s]
+        row['destinations'] = [s for s in row['destinations'].split(',') if s]
     for job in jobs:
         if job['content'] is not None:
             job['content'] = printing.plain(job['content'])
@@ -300,43 +310,19 @@ def save_printer(printer_id=None):
 
 
 # ---------------------------------------------------------------- trabajos
-def add_job(db, printer, kind, title, content):
-    return db.execute('INSERT INTO erp_print_jobs(printer_id,kind,title,content,created,actor_id) VALUES(?,?,?,?,?,?)',
-                      (printer['id'], kind, title, content, time.time(), g.actor['id'])).lastrowid
+def add_job(*args, **kwargs):
+    from erp_printq import add_job as impl
+    return impl(*args, **kwargs)
 
 
-def enqueue_chits(db, command_id, table, selected):
-    """Comandas de preparación por estación, dentro de la transacción de la comanda."""
-    table = (db.execute('SELECT label FROM erp_tables WHERE table_no=?', (table,)).fetchone() or [str(table)])[0]
-    for printer in db.execute("SELECT * FROM erp_printers WHERE active=1 AND stations<>''").fetchall():
-        for station in printer['stations'].split(','):
-            items = [{'name': name, 'qty': qty, 'note': note} for name, s, qty, note in selected if s == station]
-            if items:
-                content = printing.chit_text({'station': station, 'table': table, 'command_id': command_id,
-                                              'items': items, 'now': time.time()}, printer['width'])
-                add_job(db, printer, 'chit', f'Comanda {command_id} · {station} · mesa {table}', content)
+def enqueue_chits(*args, **kwargs):
+    from erp_printq import enqueue_chits as impl
+    return impl(*args, **kwargs)
 
 
 def dispatch():
-    """Envía los trabajos pendientes. Cada trabajo se reclama una sola vez."""
-    from server import conn, LOCK
-    while True:
-        with LOCK, conn() as db:
-            db.execute('BEGIN IMMEDIATE')
-            job = db.execute("""SELECT j.*,p.kind AS printer_kind,p.host,p.port FROM erp_print_jobs j JOIN erp_printers p ON p.id=j.printer_id
-                                WHERE j.status='pending' ORDER BY j.id LIMIT 1""").fetchone()
-            if job is None:
-                return
-            db.execute("UPDATE erp_print_jobs SET status='sending',attempts=attempts+1 WHERE id=?", (job['id'],))
-        try:
-            printing.deliver({'kind': job['printer_kind'], 'host': job['host'], 'port': job['port']}, job['id'], job['content'], print_folder())
-            status, error = 'printed', None
-        except (OSError, ValueError) as exc:
-            status, error = 'error', 'La impresora no responde: %s' % exc.__class__.__name__
-        with LOCK, conn() as db:
-            db.execute('UPDATE erp_print_jobs SET status=?,error=?,printed_at=? WHERE id=?',
-                       (status, error, time.time() if status == 'printed' else None, job['id']))
-            db.execute("UPDATE app_meta SET value=CAST(value AS INTEGER)+1 WHERE key='revision'")
+    from erp_printq import dispatch as impl
+    return impl()
 
 
 def job_status(job_id):

@@ -1,5 +1,6 @@
 """Identidad y autorización en servidor; ninguna credencial predefinida."""
 import hashlib
+import ipaddress
 import re
 import secrets
 import time
@@ -35,10 +36,31 @@ def prepare_local_demo():
     return token_hash
 
 
+def lan_networks():
+    """Redes autorizadas del modo LAN (ERP en el móvil dentro del bar), o None si solo localhost."""
+    return current_app.config.get('LAN_NETWORKS')
+
+
 def require_local_demo_request():
     from server import RequestError
     host = urlsplit(request.host_url).hostname
-    if request.remote_addr != '127.0.0.1' or host not in ('127.0.0.1', 'localhost'):
+    networks = lan_networks()
+    if networks:
+        # Modo LAN: solo clientes de redes privadas autorizadas y un Host que sea una IP literal de esas
+        # redes (o un nombre autorizado). Evita exposición a Internet y ataques de «DNS rebinding».
+        try:
+            client = ipaddress.ip_address(request.remote_addr or '')
+        except ValueError:
+            raise RequestError('Dirección de cliente no válida', 403)
+        if not any(client in net for net in networks):
+            raise RequestError('Acceso solo desde la red local autorizada', 403)
+        try:
+            ok_host = any(ipaddress.ip_address(host) in net for net in networks)
+        except ValueError:
+            ok_host = host in ('localhost', *current_app.config.get('LAN_HOSTNAMES', ()))
+        if not ok_host:
+            raise RequestError('Dirección de acceso no autorizada', 403)
+    elif request.remote_addr != '127.0.0.1' or host not in ('127.0.0.1', 'localhost'):
         raise RequestError('DEMO solo está disponible en localhost', 403)
     if request.headers.get('Sec-Fetch-Site') == 'cross-site':
         raise RequestError('DEMO no admite acceso desde otra web', 403)

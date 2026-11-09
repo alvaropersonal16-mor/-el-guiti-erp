@@ -33,7 +33,7 @@ async function renderMenuEditor() {
     <label>Categoría <select id="menu-cat"><option value="">Todas</option>${cats.map(c => `<option ${c === menuCategory ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select></label>
     ${edit ? '<button class="primary" id="menu-new">+ Nuevo producto</button>' : ''}</div>
     <div id="menu-form"></div>
-    <div class="card">${visible.map(p => `<div class="account-row menu-row ${p.active ? '' : 'inactive'}"><div><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.category)} · ${where(p)} · IVA ${(p.tax_rate_bp / 100).toLocaleString('es-ES')} %</small></div>
+    <div class="card">${visible.map(p => `<div class="account-row menu-row ${p.active ? '' : 'inactive'}"><div><b>${escapeHtml(p.name)}</b><small>${escapeHtml(p.category)} · ${where(p)} · IVA ${(p.tax_rate_bp / 100).toLocaleString('es-ES')} % (llevar ${((p.tax_rate_takeaway_bp ?? p.tax_rate_bp) / 100).toLocaleString('es-ES')} %)${p.tax_status === 'verified' ? '' : ' · <b style="color:#9b4a00">IVA sin verificar</b>'}${p.price_status === 'verified' ? '' : ' · <b style="color:#9b4a00">precio simulado</b>'}</small></div>
       <span class="tag">${p.active ? 'En carta' : 'Retirado'}</span><b>${money(p.price_cents)}</b>
       ${edit ? `<span><button class="secondary" data-edit="${escapeHtml(p.id)}">Editar</button> <button class="secondary" data-toggle="${escapeHtml(p.id)}">${p.active ? 'Retirar' : 'Volver a carta'}</button></span>` : '<span></span>'}</div>`).join('') || '<p class="empty">Sin productos.</p>'}</div>
     <div class="section-title"><h2>Familias (icono y color en PDA y TPV)</h2></div><div class="card" id="families"></div>

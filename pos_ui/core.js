@@ -115,7 +115,8 @@ const POS = (() => {
     const out = items.map(t => (t.x != null && t.y != null) ? {...t} : {...t, x: 40 + (i % 5) * 190, y: top + Math.floor(i++ / 5) * 190, w: 130, h: 120});
     return {items: out, height: Math.max(420, ...out.map(t => t.y + t.h + 40))};
   }
-  async function addTable(zone, tableLabel) { const r = await api('/api/erp/tables', tableLabel ? {zone, label: tableLabel} : {zone}); await poll(true); return r; }
+  async function addTable(zone, tableLabel, number) { const r = await api('/api/erp/tables', {zone, ...(tableLabel ? {label: tableLabel} : {}), ...(number ? {table: number} : {})}); await poll(true); return r; }
+  const availableNumbers = () => api('/api/erp/tables/available');
   async function retireTable(n) { const r = await api(`/api/erp/tables/${n}/retire`, {}); delete store.drafts[n]; save(); await poll(true); return r; }
   const suggestLabel = zone => api('/api/erp/tables/suggest?zone=' + encodeURIComponent(zone));
 
@@ -154,7 +155,7 @@ const POS = (() => {
   }
   async function reloadCatalog() { const c = await api('/api/erp/products'); S.products = c.products; S.supplements = c.supplements; S.categories = c.categories; }
 
-  return {S, api, esc, money, uuid, parseCents, time, STATUS, TABLE, where, init, poll, detail, floorOf, label, zones, layout, addTable, retireTable, suggestLabel, reloadCatalog,
+  return {S, api, esc, money, uuid, parseCents, time, STATUS, TABLE, where, init, poll, detail, floorOf, label, zones, layout, addTable, availableNumbers, retireTable, suggestLabel, reloadCatalog,
           draft, add, setQty, setNote, setSupplements, unit, draftTotal, draftCount, send, pendingOrder: n => store.pending[n] || null,
           pay, resumePay, payPending, printBill, closeTable, cancelLine};
 })();

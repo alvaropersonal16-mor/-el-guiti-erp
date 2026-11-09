@@ -1,0 +1,197 @@
+{
+ "shots": [
+  {
+   "file": "m01_erp_panel.png",
+   "title": "ERP · Panel general (aviso compacto arriba)",
+   "group": "ERP en móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m02_erp_para_llevar.png",
+   "title": "ERP · Para llevar",
+   "group": "ERP en móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m03_erp_reservas.png",
+   "title": "ERP · Reservas (fecha completa en español)",
+   "group": "ERP en móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m04_erp_clientes.png",
+   "title": "ERP · Clientes",
+   "group": "ERP en móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m05_erp_mensajes.png",
+   "title": "ERP · Mensajes y cola",
+   "group": "ERP en móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m06_erp_iva.png",
+   "title": "ERP · IVA y precios (sin recortes)",
+   "group": "ERP en móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m07_erp_carta.png",
+   "title": "ERP · Carta (controles reorganizados)",
+   "group": "ERP en móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m08_erp_nuevo_pedido_llevar.png",
+   "title": "ERP · Nuevo pedido para llevar",
+   "group": "ERP en móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m09_erp_nueva_reserva.png",
+   "title": "ERP · Nueva reserva",
+   "group": "ERP en móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m10_pda_mesas.png",
+   "title": "PDA · Mesas (pestañas Mesas | Para llevar; aviso compacto)",
+   "group": "PDA móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m11_pda_para_llevar.png",
+   "title": "PDA · 🥡 Para llevar: lista por hora con estados",
+   "group": "PDA móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m13_pda_entregados.png",
+   "title": "PDA · Para llevar › Entregados",
+   "group": "PDA móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m14_pda_cancelados.png",
+   "title": "PDA · Para llevar › Cancelados",
+   "group": "PDA móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m15_pda_detalle_listo.png",
+   "title": "PDA · Detalle de un pedido LISTO (cobrar y entregar)",
+   "group": "PDA móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m16_pda_detalle_programado.png",
+   "title": "PDA · Detalle de un pedido programado (modificar / cancelar)",
+   "group": "PDA móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "m12_pda_nuevo_pedido.png",
+   "title": "PDA · Nuevo pedido (el borrador se conserva al volver a Mesas)",
+   "group": "PDA móvil (390×844)",
+   "size": "390×844"
+  },
+  {
+   "file": "d01_tpv_mesas.png",
+   "title": "TPV · Selección de mesa",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d02_tpv_ticket.png",
+   "title": "TPV · Ticket, familias/productos y acciones (aviso compacto: no tapa nada)",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d03_tpv_para_llevar.png",
+   "title": "TPV · Pedidos para llevar",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d04_erp_panel.png",
+   "title": "ERP · Panel general",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d05_erp_para_llevar.png",
+   "title": "ERP · Para llevar",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d06_erp_reservas.png",
+   "title": "ERP · Reservas",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d07_erp_iva.png",
+   "title": "ERP · IVA y precios",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d08_erp_carta.png",
+   "title": "ERP · Carta",
+   "group": "TPV y ERP en escritorio (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d09_cocina.png",
+   "title": "Cocina general",
+   "group": "Pantallas de preparación (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d10_montaditos.png",
+   "title": "Montaditos",
+   "group": "Pantallas de preparación (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d11_barra.png",
+   "title": "Barra (clásica)",
+   "group": "Pantallas de preparación (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d12_tablet_bebidas.png",
+   "title": "Tablet barra · bebidas (cabecera compacta)",
+   "group": "Pantallas de preparación (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d13_tablet_tapas.png",
+   "title": "Tablet barra · tapas",
+   "group": "Pantallas de preparación (1280×800)",
+   "size": "1280×800"
+  },
+  {
+   "file": "d14_barra_1024x768.png",
+   "title": "Barra 1024×768",
+   "group": "Pantallas de preparación (1280×800)",
+   "size": "1024×768"
+  },
+  {
+   "file": "d15_tablet_bebidas_vertical.png",
+   "title": "Tablet bebidas vertical 800×1280",
+   "group": "Pantallas de preparación (1280×800)",
+   "size": "800×1280"
+  },
+  {
+   "file": "d16_cocina_1920x1080.png",
+   "title": "Cocina 1920×1080",
+   "group": "Pantallas de preparación (1280×800)",
+   "size": "1920×1080"
+  }
+ ],
+ "problems": []
+}

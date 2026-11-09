@@ -72,12 +72,13 @@ class SimulationWorkspace:
         if rows != [(self._identity,)]:
             raise ValueError('La base no pertenece a esta simulación')
 
-    def create_server(self, port=0, *, local_demo=False):
-        """La simulación solo escucha en loopback; no acepta rutas de usuario."""
+    def create_server(self, port=0, *, local_demo=False, lan_networks=None, host='127.0.0.1', lan_hostnames=()):
+        """Por defecto solo escucha en loopback. Con `lan_networks` (redes privadas) escucha en la red
+        local del bar, exige inicio de sesión y rechaza cualquier cliente fuera de esas redes."""
         self.verify()
         from run_demo import create_server
-        return create_server(self.path, host='127.0.0.1', port=port,
-                             local_demo=local_demo, erp_workspace=self)
+        return create_server(self.path, host=host, port=port, local_demo=local_demo, erp_workspace=self,
+                             lan_networks=lan_networks, lan_hostnames=lan_hostnames)
 
     def close(self):
         if self._directory is not None:
